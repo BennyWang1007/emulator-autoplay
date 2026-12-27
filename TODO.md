@@ -62,7 +62,10 @@
 - [ ] 神魔：戰死時的畫面還沒有截圖，程式目前會停在那裡不動；存一張，再決定要放棄還是停止。
 - [ ] 神魔：合體技選單還沒有截圖，遇到時存一張加進測試。
 - [ ] 神魔：把 `CardScreenAnalyzer.test_*` 改名，避免和測試混淆。
-- [ ] 貓戰：`cats battle`、`cats expedition` 各實跑一次（目前只用截圖驗證過）。
+- [x] 貓戰：`cats battle` 實跑過關 4 場，並在戰敗時擋下花貓罐頭的視窗。
+- [ ] 貓戰：`cats expedition` 實跑一次（目前只用截圖驗證過）。
+- [x] 貓戰：實跑 F10 開啟喵力達A，用掉 1 個後繼續下一關；再按 F10 關閉後會暫停。
+- [ ] 貓戰：體力不足的視窗還沒有截圖。
 - [ ] 貓戰：優先順序改成可以填角色名稱，換隊伍就不用重新數格子。
 - [x] Candy Crush 搬到 `autoplay/games/candy_crush/`，並移除 `script_kit.py`、`utils.py`、`core/legacy.py`。
 - [ ] Candy Crush：`candy play` 實跑一次（目前只用截圖驗證過），同時多收集截圖補測試，再決定要遮哪些內容。

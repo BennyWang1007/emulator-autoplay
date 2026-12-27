@@ -1,0 +1,24 @@
+# What cats battle has to do on each screenshot in this folder, checked by eye.
+#
+# rule    the rule that matches; left out when nothing may be pressed
+# button  [x1, y1, x2, y2] of the button to press; left out when the rule presses none
+
+[start_battle]      # 戰鬥開始!! on the map
+rule = "next level"
+button = [1150, 572, 1576, 684]
+
+[victory]           # 大獲全勝: the map button at the top right, not OK or 分享戰果
+rule = "next level"
+button = [1490, 8, 1592, 104]
+
+[reward]            # 破關獎勵: mentions 貓罐頭, but as a reward
+rule = "conversation"
+
+[defeat_cat_food]   # 要使用30個貓罐頭…復活嗎？: pause, never yes
+rule = "needs cat food, pausing"
+
+[battle_starting]   # the map, with the words 戰鬥開始!! but no button
+
+[home]              # another 戰鬥開始!! button, and the shops
+
+[options_menu]      # opened by hand during a battle: 脫離戰鬥 would give up

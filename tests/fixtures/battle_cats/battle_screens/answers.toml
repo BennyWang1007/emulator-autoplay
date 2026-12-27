@@ -1,0 +1,82 @@
+# The right answers for the screenshots in this folder, checked by eye.
+# Only the money and the cats are kept in them; the rest is black, to make the files smaller.
+#
+# team    the cats in slots 0-9 (0-4 upper row, 5-9 lower row), with their form
+# slots   what each slot shows: a price, or how far it has recharged ("25%", may be off by a little),
+#         followed by 可召喚 when its spirit can be summoned
+#
+# For another team: add its screenshots here, a [teams.X], and a [screens.X] for each image.
+
+[teams]
+A = [
+    "貓茶水名譽客座教授 3", "大狂亂橡皮貓 3", "跳跳殭屍貓 3", "康康舞貓 3", "獄炎鬼喵魔 3",
+    "漆黑魔女凱斯莉 2", "斷命之王黑暗佛挪 2", "曉光之伊邪那岐 2", "天命之王佛挪 2", "覺醒姆特貓 3",
+]
+B = [
+    "大狂亂橡皮貓 3", "跳跳殭屍貓 3", "康康舞貓 3", "獄炎鬼喵魔 3", "漆黑魔女凱斯莉 2",
+    "斷命之王黑暗佛挪 2", "曉光之伊邪那岐 2", "天命之王佛挪 2", "京坂七穗・真 2", "覺醒姆特貓 3",
+]
+
+[screens.yellow_flash]     # slot 0 flashes yellow; the lower row is too expensive
+team = "A"
+money = [3009, 16500]
+slots = [
+    "600", "150", "240", "675", "2250",
+    "4800", "5100", "4500", "5100", "4500",
+]
+
+[screens.team_a_summonable]     # 可召喚 in slot 7
+team = "A"
+money = [3941, 16500]
+slots = [
+    "600", "150", "240", "675", "6%",
+    "24%", "5100", "29% 可召喚", "7%", "4500",
+]
+
+[screens.little_money]     # every price, most of them darkened
+team = "B"
+money = [501, 16500]
+slots = [
+    "150", "240", "675", "2250", "4800",
+    "5100", "4500", "5100", "4050", "4500",
+]
+
+[screens.much_money]     # five digits of money; every price but one is bright
+team = "B"
+money = [11876, 16500]
+slots = [
+    "150", "240", "675", "69%", "4800",
+    "5100", "4500", "5100", "4050", "4500",
+]
+
+[screens.small_bounce]     # the icon in slot 1 is smaller; 可召喚 in slot 6
+team = "B"
+money = [5359, 16500]
+slots = [
+    "150", "240", "675", "2250", "4800",
+    "5100", "8% 可召喚", "2%", "4050", "4500",
+]
+
+[screens.large_bounce]     # the icon in slot 1 is larger; artwork behind the money
+team = "B"
+money = [6498, 16500]
+slots = [
+    "150", "240", "28%", "2250", "4800",
+    "5100", "16% 可召喚", "12%", "8%", "5%",
+]
+
+[screens.mostly_cooling_down]     # slot 0 and slot 6 (可召喚) cool down
+team = "B"
+money = [1825, 16500]
+slots = [
+    "25%", "71%", "74%", "12%", "2%",
+    "5100", "22% 可召喚", "16%", "13%", "11%",
+]
+
+[screens.spirit_summoned]     # slot 6 is tinted red after its spirit was summoned; all but slot 0 cool down
+team = "B"
+money = [591, 16500]
+slots = [
+    "150", "4%", "91%", "5%", "27%",
+    "10%", "47%", "39%", "40%", "43%",
+]

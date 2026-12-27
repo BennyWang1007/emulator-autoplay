@@ -9,6 +9,7 @@ from autoplay.core.runner import GameRunner, Rule
 from autoplay.core.script_tool import ScriptTool
 from autoplay.core.templates import load_templates
 from autoplay.games.battle_cats import ASSET_DIR
+from autoplay.games.battle_cats.cat_food import cat_food_rule
 from autoplay.games.battle_cats.reader import SLOTS, crop, read_money, read_slots
 from autoplay.games.battle_cats.units import Unit, load_catalog
 
@@ -42,23 +43,31 @@ class Battle:
         self,
         tool: ScriptTool,
         priority: Sequence[int] = DEFAULT_PRIORITY,
+        use_catamin: bool = True,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self.tool = tool
         self.priority = priority
         self.logger = Logger("battle cats")
         self.deploying = True
+        self.use_catamin = use_catamin
         self.team_shown = False
         self._chosen: list[int] = []
 
         templates = load_templates(ASSET_DIR, tool.scale_factor)
         self._pause_button = templates["pause_button"]
+        # "要使用1個喵力達A嗎？", asked when a level cannot be played again yet. The yes button comes
+        # last, so that is what gets clicked
+        self._catamin_dialog = [templates[name] for name in
+                                ("unable_continue_recover", "catamin_a_question", "yes_button")]
 
         def find(*names: str) -> list:
             return [templates[name] for name in names]
 
         self.runner = GameRunner(tool, [
+            cat_food_rule(tool, templates),
             Rule("level finished", find("first_finish"), tool.pause, wait=0),
+            Rule("use Catamin A", self._can_use_catamin, tool.click_found, when=lambda: self.use_catamin),
             Rule("cannot continue", find("unable_continue", "unable_continue_recover"), tool.pause, wait=0),
             Rule("confirm", find("yes_button", "yes_recover_stamina")),
             Rule("next level", find("back_to_map", "start_battle")),
@@ -69,11 +78,19 @@ class Battle:
 
     def run(self) -> None:
         self.tool.register_hotkey("f7", lambda event: self.toggle_deploying())
+        self.tool.register_hotkey("f10", lambda event: self.toggle_catamin())
         self.runner.run()
 
     def toggle_deploying(self) -> None:
         self.deploying = not self.deploying
         self.logger.info(f"Deploying cats: {'on' if self.deploying else 'off'}")
+
+    def toggle_catamin(self) -> None:
+        self.use_catamin = not self.use_catamin
+        self.logger.info(f"Using Catamin A: {'on' if self.use_catamin else 'off'}")
+
+    def _can_use_catamin(self) -> bool:
+        return all(self.tool.find_template_from_screen(template) for template in self._catamin_dialog)
 
     def _in_battle(self) -> bool:
         in_battle = self.tool.find_template_from_screen(self._pause_button)

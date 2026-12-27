@@ -151,26 +151,46 @@ def _read_segments(yellow: MatLike, light: MatLike, x0: int, y0: int) -> int | N
     return best
 
 
-def is_cooling_down(slot: MatLike) -> bool:
-    """While a cat recharges, a bar of only aqua and black covers its price."""
+COOLDOWN_BAR_WIDTH = 129    # aqua pixels when full
+
+
+def read_cooldown(slot: MatLike) -> int | None:
+    """How far a cat has recharged in percent, or None if it is not recharging.
+    A bar of only aqua and black covers the price then."""
     b, g, r = cv2.split(slot[86:106, 8:143])
     is_aqua = (b > 245) & (g > 245) & (r < 10)
     is_black = (b < 10) & (g < 10) & (r < 10)
-    return bool((is_aqua | is_black).all())
+    if not (is_aqua | is_black).all():
+        return None
+    return min(100, round(100 * int(is_aqua[10].sum()) / COOLDOWN_BAR_WIDTH))
+
+
+# The label over a cat whose spirit can be summoned. It pulses in brightness and appears while the cat recharges
+SUMMONABLE = read_image(ASSET_DIR / "summonable.png", cv2.IMREAD_GRAYSCALE)
+SUMMONABLE_AREA = Box(28, 39, 98, 38, width_height=True)    # inside a slot, 3 px around the label
+SUMMONABLE_THRESHOLD = 0.8
+
+
+def is_summonable(slot: MatLike) -> bool:
+    area = cv2.cvtColor(crop(slot, SUMMONABLE_AREA), cv2.COLOR_BGR2GRAY)
+    return float(cv2.matchTemplate(area, SUMMONABLE, cv2.TM_CCOEFF_NORMED).max()) > SUMMONABLE_THRESHOLD
 
 
 @dataclass(frozen=True)
 class Slot:
     price: int | None       # None when there is no cat, or its price is hidden
-    cooling_down: bool = False
+    cooldown: int | None = None     # percent recharged, or None when it is not cooling down
+    summonable: bool = False    # its spirit is ready; the cat itself is usually still cooling down
+
+    @property
+    def cooling_down(self) -> bool:
+        return self.cooldown is not None
 
 
 def read_slots(screen: MatLike) -> list[Slot]:
     slots = []
     for box in SLOTS:
         image = crop(screen, box)
-        if is_cooling_down(image):
-            slots.append(Slot(None, cooling_down=True))
-        else:
-            slots.append(Slot(read_price(image)))
+        cooldown = read_cooldown(image)
+        slots.append(Slot(read_price(image) if cooldown is None else None, cooldown, is_summonable(image)))
     return slots

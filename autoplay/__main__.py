@@ -2,7 +2,7 @@
 
     python -m autoplay tos                              list the profiles
     python -m autoplay tos 刷關_terry --max-plays 50
-    python -m autoplay cats battle                      F7: deploying cats on / off
+    python -m autoplay cats battle                      F7: deploying cats on / off, F10: Catamin A on / off
     python -m autoplay cats expedition
     python -m autoplay cats team [screenshot.png]       show the cats, their forms and prices
     python -m autoplay candy play
@@ -42,7 +42,8 @@ def run_cats(args: argparse.Namespace) -> None:
     if args.mode == "battle":
         from autoplay.games.battle_cats.battle import Battle
         print("F7: deploying cats on / off")
-        Battle(tool, args.priority).run()
+        print(f"F10: use Catamin A (喵力達A) on / off, now {'on' if args.use_catamin else 'off'}")
+        Battle(tool, args.priority, args.use_catamin).run()
     else:
         from autoplay.games.battle_cats.expedition import create_expedition
         create_expedition(tool).run()
@@ -55,7 +56,9 @@ def show_team(screenshot: str | None) -> None:
     money = read_money(screen)
     print("Money: " + ("not visible" if money is None else f"{money[0]} / {money[1]}"))
     for index, (unit, slot) in enumerate(zip(identify_team(screen), read_slots(screen))):
-        price = "cooling down" if slot.cooling_down else slot.price or "-"
+        price = f"cooling down {slot.cooldown}%" if slot.cooling_down else slot.price or "-"
+        if slot.summonable:
+            price = f"{price}, spirit can be summoned"
         print(f"{index}: {unit or '-'}  {price}")
 
 
@@ -113,6 +116,9 @@ def main(argv: list[str] | None = None) -> None:
     battle = modes.add_parser("battle", help="play levels")
     battle.add_argument("--priority", type=parse_priority, default="1,3,8,5,6,7,9,2,0,4",
                         help="slots to deploy, most important first; 0-4 upper row, 5-9 lower row (%(default)s)")
+    battle.add_argument("--use-catamin", action=argparse.BooleanOptionalAction, default=True,
+                        help="use a Catamin A (喵力達A) when a level cannot be played again yet, or else pause "
+                             "(default: use)")
     modes.add_parser("expedition", help="keep the Gamatoto expedition going")
     team = modes.add_parser("team", help="show the cats, their forms and prices")
     team.add_argument("screenshot", nargs="?", help="an image; leave out to look at the emulator")

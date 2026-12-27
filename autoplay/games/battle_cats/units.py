@@ -11,6 +11,7 @@ import argparse
 import csv
 import functools
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,8 +28,15 @@ UNITS_FILE = ASSET_DIR / "units.npz"
 # In battle an icon is enlarged and its lower part is covered by the price
 ICON_SCALE = 1.41
 VISIBLE_ICON = Box(3, 3, 147, 78, width_height=True)    # inside a slot
+SLOT_CENTER = (75, 59)      # icons bounce around it
 THUMBNAIL_SIZE = (49, 26)
 MIN_SCORE = 0.85            # correct matches score above 0.95, other cats below 0.85
+MIN_RETRY_SCORE = 0.92      # stricter for the retries, which have more chances to be wrong
+
+BOUNCE_SCALES = (0.94, 1.1)     # undo the bounce of an icon that just became available or was tapped
+# The part of a thumbnail that the 可召喚 label covers
+UNLABELLED = np.ones(THUMBNAIL_SIZE[::-1], bool)
+UNLABELLED[11:, 7:43] = False
 
 
 @dataclass(frozen=True)
@@ -47,6 +55,22 @@ def _thumbnail(visible_icon: MatLike) -> np.ndarray:
     return cv2.resize(visible_icon, THUMBNAIL_SIZE, interpolation=cv2.INTER_AREA)
 
 
+def _visible_thumbnail(slot: MatLike) -> MatLike:
+    box = VISIBLE_ICON
+    return _thumbnail(slot[box.y1:box.y2, box.x1:box.x2])
+
+
+def _unlabelled(thumbnails: np.ndarray) -> np.ndarray:
+    """In gray, since the cat is tinted while it has the label."""
+    return thumbnails.mean(axis=-1)[:, UNLABELLED]
+
+
+def _best_match(icons: np.ndarray, thumbnail: np.ndarray) -> tuple[int, float]:
+    scores = icons @ _normalise(thumbnail)[0]
+    best = int(scores.argmax())
+    return best, float(scores[best])
+
+
 def _normalise(thumbnails: np.ndarray) -> np.ndarray:
     """Flatten, and remove overall brightness and contrast: unaffordable cats are darkened."""
     vectors = thumbnails.reshape(len(thumbnails), -1).astype(np.float32)
@@ -59,18 +83,30 @@ class UnitCatalog:
         with np.load(path) as data:
             self.ids, self.forms = data["ids"], data["forms"]
             self.names, self.prices = data["names"], data["prices"]
-            self._icons = _normalise(data["thumbnails"])
+            thumbnails = data["thumbnails"]
+        self._icons = _normalise(thumbnails)
+        self._blue_icons = _normalise(thumbnails[..., 0])
+        self._unlabelled_icons = _normalise(_unlabelled(thumbnails))
 
     def identify(self, slot: MatLike) -> Unit | None:
         """The cat in a slot, or None when the slot is empty or something covers it."""
-        box = VISIBLE_ICON
-        icon = _thumbnail(slot[box.y1:box.y2, box.x1:box.x2])
-        scores = self._icons @ _normalise(icon[None])[0]
-        best = int(scores.argmax())
-        if scores[best] < MIN_SCORE:
-            return None
+        icon = _visible_thumbnail(slot)
+        best, score = _best_match(self._icons, icon[None])
+        if score < MIN_SCORE:
+            best, score = max(self._retries(slot, icon), key=lambda match: match[1])
+            if score < MIN_RETRY_SCORE:
+                return None
         return Unit(int(self.ids[best]), int(self.forms[best]), str(self.names[best]),
-                    int(self.prices[best]), float(scores[best]))
+                    int(self.prices[best]), score)
+
+    def _retries(self, slot: MatLike, icon: MatLike) -> Iterator[tuple[int, float]]:
+        # A yellow flash hardly changes the blue channel
+        yield _best_match(self._blue_icons, icon[None, ..., 0])
+        yield _best_match(self._unlabelled_icons, _unlabelled(icon[None]))
+        height, width = slot.shape[:2]
+        for scale in BOUNCE_SCALES:
+            matrix = cv2.getRotationMatrix2D(SLOT_CENTER, 0, scale)
+            yield _best_match(self._icons, _visible_thumbnail(cv2.warpAffine(slot, matrix, (width, height)))[None])
 
 
 @functools.cache

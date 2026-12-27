@@ -6,6 +6,7 @@ from autoplay.core.runner import GameRunner, Rule
 from autoplay.core.script_tool import ScriptTool
 from autoplay.core.templates import load_templates
 from autoplay.games.battle_cats import ASSET_DIR
+from autoplay.games.battle_cats.cat_food import cat_food_rule
 
 
 def create_expedition(tool: ScriptTool, sleep: Callable[[float], None] = time.sleep) -> GameRunner:
@@ -15,6 +16,7 @@ def create_expedition(tool: ScriptTool, sleep: Callable[[float], None] = time.sl
         return [templates[name] for name in names]
 
     return GameRunner(tool, [
+        cat_food_rule(tool, templates),
         Rule("start exploring", find("yes_start_explore", "yes_start_explore2")),
         Rule("confirm energy", find("accept_use_energy")),
         Rule("replace worker", find("yes_replace_worker")),

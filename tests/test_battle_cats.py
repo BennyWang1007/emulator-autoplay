@@ -1,4 +1,5 @@
 import re
+import tomllib
 
 import numpy as np
 import pytest
@@ -12,6 +13,7 @@ from test_runner import FakeTool
 
 MONEY_IMAGES = sorted((FIXTURES / "battle_cats/budget").glob("budget_img_*.png"))
 COOLING = "cooling down"
+COOLDOWN_TOLERANCE = 3      # percent
 
 # Read off the screenshots by eye
 SCREENS = {
@@ -19,7 +21,13 @@ SCREENS = {
     "battle_money_full.png": ((10500, 10500), [75, 150, 240, 690, 675, 5100, 4050, 4800, 6000, 4050]),
     "battle_training.png": ((3542, 7500), [600, 150, 240, 675, 2250, COOLING, 5100, 4500, 5100, 4050]),
 }
+BATTLE_SCREENS = FIXTURES / "battle_cats/battle_screens"
+ANSWERS = tomllib.loads((BATTLE_SCREENS / "answers.toml").read_text(encoding="utf-8"))
+BUTTON_SCREENS = FIXTURES / "battle_cats/buttons"
+BUTTONS = tomllib.loads((BUTTON_SCREENS / "answers.toml").read_text(encoding="utf-8"))
 MENU = "energy_menu.png"
+CATAMIN = "unable_continue.png"            # "要使用1個喵力達A嗎？"
+CONTINUE = "continue_for_cat_food.png"      # "要使用30個貓罐頭…復活嗎？"
 
 
 @pytest.fixture
@@ -43,7 +51,7 @@ def test_money_and_prices(screen, name):
     assert [COOLING if slot.cooling_down else slot.price for slot in read_slots(screen(name))] == prices
 
 
-@pytest.mark.parametrize("name", [MENU, "re_explore.png", "unable_continue.png"])
+@pytest.mark.parametrize("name", [MENU, CONTINUE, "re_explore.png", "unable_continue.png"])
 def test_nothing_is_read_outside_battle(screen, name):
     assert read_money(screen(name)) is None
     assert {slot.price for slot in read_slots(screen(name))} == {None}
@@ -68,6 +76,41 @@ def test_prices_survive_dimming_noise_and_shifts(screen, light, offset):
     bright = [index for index in range(10) if crop(screen(name), SLOTS[index])[86:122, 40:132].max() > 200]
     slots = read_slots(image)
     assert [slots[index].price for index in bright] == [SCREENS[name][1][index] for index in bright]
+
+
+# ---- Whole battle screens, compared with battle_screens/answers.toml ----
+@pytest.fixture(params=ANSWERS["screens"])
+def battle(request, screen):
+    """(screenshot, its answers)"""
+    return screen(f"battle_screens/{request.param}.png"), ANSWERS["screens"][request.param]
+
+
+def test_battle_screens_all_have_answers():
+    assert {path.stem for path in BATTLE_SCREENS.glob("*.png")} == set(ANSWERS["screens"])
+
+
+def test_battle_money(battle):
+    image, answers = battle
+    assert read_money(image) == tuple(answers["money"])
+
+
+def test_battle_team(battle):
+    image, answers = battle
+    assert [unit and f"{unit.name} {unit.form}" for unit in identify_team(image)] == ANSWERS["teams"][answers["team"]]
+
+
+def test_battle_slots(battle):
+    image, answers = battle
+    slots = read_slots(image)
+    assert len(slots) == len(answers["slots"])
+    for index, (slot, answer) in enumerate(zip(slots, answers["slots"])):
+        shown, *label = answer.split()
+        assert slot.summonable == (label == ["可召喚"]), index
+        if shown.endswith("%"):
+            assert slot.price is None, index
+            assert slot.cooldown == pytest.approx(int(shown[:-1]), abs=COOLDOWN_TOLERANCE), index
+        else:
+            assert (slot.price, slot.cooldown) == (int(shown), None), index
 
 
 # ---- Cats ----
@@ -114,7 +157,7 @@ class CatTool(FakeTool):
         self.clicks.append("pause")
 
     def register_hotkey(self, key, callback):
-        self.hotkey = callback
+        self.hotkeys = {**getattr(self, "hotkeys", {}), key: callback}
 
 
 def test_battle_deploys_and_can_be_switched_off(screen):
@@ -125,11 +168,81 @@ def test_battle_deploys_and_can_be_switched_off(screen):
     assert tool.clicks == [[(1160, 693), (795, 693)]]
 
 
-@pytest.mark.parametrize("name, click", [("unable_continue.png", "pause"), (MENU, None)])
+@pytest.mark.parametrize("name, click", [(CONTINUE, "pause"), (MENU, None)])
 def test_battle_menus(screen, name, click):
     tool = CatTool([screen(name)])
     Battle(tool, sleep=lambda seconds: None).run()
     assert tool.clicks == ([click] if click else [])
+
+
+def test_button_screens_all_have_answers():
+    assert {path.stem for path in BUTTON_SCREENS.glob("*.png")} == set(BUTTONS)
+
+
+@pytest.mark.parametrize("use_catamin", [False, True])
+@pytest.mark.parametrize("name", BUTTONS)
+def test_presses_the_right_button(screen, name, use_catamin):
+    answer = BUTTONS[name]
+    tool = CatTool([screen(f"buttons/{name}.png")])
+    rule = Battle(tool, use_catamin=use_catamin, sleep=lambda seconds: None).runner.step()
+    assert (rule and rule.name) == answer.get("rule")
+    if "button" in answer:
+        [(x, y)] = tool.clicks
+        x1, y1, x2, y2 = answer["button"]
+        assert x1 < x < x2 and y1 < y < y2
+    else:
+        without_button = {"conversation": ["center"], "needs cat food, pausing": ["pause"]}
+        assert tool.clicks == without_button.get(answer.get("rule"), [])
+
+
+YES = (609, 605)
+
+
+@pytest.mark.parametrize("use_catamin, click", [(False, "pause"), (True, YES)])
+def test_catamin_is_used_only_when_allowed(screen, use_catamin, click):
+    tool = CatTool([screen(CATAMIN)])
+    Battle(tool, use_catamin=use_catamin, sleep=lambda seconds: None).run()
+    assert tool.clicks == [click if click == "pause" else pytest.approx(click, abs=20)]
+
+
+def test_f10_switches_catamin(screen):
+    tool = CatTool([screen(CATAMIN)] * 3)
+    battle = Battle(tool, sleep=lambda seconds: tool.hotkeys["f10"](None))
+    battle.run()        # the switch is used after every screenshot
+    assert [click == "pause" for click in tool.clicks] == [False, True, False]
+
+
+def test_other_items_are_not_taken_for_catamin_a(screen):
+    image = screen(CATAMIN).copy()
+    image[347:390, 900:930] = (36, 45, 51)      # without the A
+    for shown in (image, screen(CONTINUE)):
+        tool = CatTool([shown])
+        Battle(tool, use_catamin=True, sleep=lambda seconds: None).run()
+        assert tool.clicks == ["pause"]
+
+
+def hide_need_label(image):
+    image = image.copy()
+    image[430:490, 950:1300] = 0
+    return image
+
+
+def hide_question(image):
+    image = image.copy()
+    image[510:670, 340:1260] = 40
+    return image
+
+
+@pytest.mark.parametrize("change", [lambda image: image, hide_need_label, hide_question])
+@pytest.mark.parametrize("create", [
+    lambda tool: Battle(tool, sleep=lambda seconds: None),
+    lambda tool: create_expedition(tool, sleep=lambda seconds: None),
+])
+def test_never_spends_cat_food(screen, create, change):
+    # Either sign of the cost is enough to pause instead of clicking yes
+    tool = CatTool([change(screen(CONTINUE))])
+    create(tool).run()
+    assert tool.clicks == ["pause"]
 
 
 @pytest.mark.parametrize("name, click", [

@@ -7,7 +7,7 @@ python -m pip install -e ".[dev]"                  # 安裝套件；用 uv 的�
 python -m autoplay.games.tos.sync_assets           # 從模擬器更新神魔卡圖，只處理新檔
 python -m autoplay tos                             # 列出神魔的設定檔
 python -m autoplay tos 刷關_terry --max-plays 50   # F8 暫停／繼續，F9 結束
-python -m autoplay cats battle                      # 貓戰自動出貓，F7 開關
+python -m autoplay cats battle                      # 貓戰自動出貓，F7 開關出貓；F10 開關喵力達A（預設開，加 --no-use-catamin 就不用）
 python -m autoplay cats expedition                  # 加碼多多探險隊
 python -m autoplay cats team                        # 顯示目前隊伍的角色、等階、價格
 python -m autoplay candy play                       # Candy Crush 自動過關

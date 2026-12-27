@@ -1,6 +1,11 @@
 # Format: see autoplay/core/templates.py
 resolution = [1600, 900]
 
+# ---- Dialogs that spend cat food (貓罐頭); see cat_food.py ----
+[templates.need_cat_food]
+
+[templates.cat_food_text]
+
 # ---- Battles (auto_cat) ----
 [templates.yes_button]
 
@@ -30,6 +35,9 @@ position = [520, 344]
 
 [templates.unable_continue_recover]
 position = [456, 288]
+
+[templates.catamin_a_question]
+position = [900, 347]
 
 # ---- Gamatoto expedition (加碼多多) ----
 [templates.yes_start_explore]
