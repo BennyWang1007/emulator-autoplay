@@ -16,8 +16,9 @@ class Vision:
         self.scale_factor: float = scale_factor
         self.loose_area_search: bool = False
 
+        # Set by set_screen; searching before that is a mistake and raises AttributeError
         self.original_screen: MatLike
-        self.screen: MatLike | None = None
+        self.screen: MatLike
         self.screen_gray: MatLike
 
         self.found: bool = False
@@ -51,9 +52,6 @@ class Vision:
 
         if init_found:
             self.found = False
-
-        if self.screen is None:
-            return False
 
         if not isinstance(templates, list):
             templates = [templates]

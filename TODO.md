@@ -64,23 +64,53 @@
 
 ## 4. 確認單技能是否真的發動
 
-現況（`Farm._use_skill`）：沒有選單的技能，點到卡片不再是可用狀態為止。因此**可以連開很多次的技能會被一直點**，例如能開 12 次就會點 12 次。目前的隊伍都不會遇到。
+現況（`Farm._use_skill`）：沒有選單的技能，點到卡片不再是可用狀態為止。因此**可以連開很多次的技能會被一直點**，例如能開 12 次就會點 12 次。目前的隊伍都不會遇到，不急。
 
-`toggle = true` 看的是卡片**右上角**的雙劍，只代表「開著、再點會關掉」的技能，和左上角的增益圖示無關。
+`toggle = true` 看的是卡片右上角的雙劍，只代表「開著、再點會關掉」的技能，和敵人左側的增益列無關。
 
-想法，建議先做第一個：
+沒有單一可靠的訊號：增益列不一定會變多，有些技能沒有增益，有些反而會清掉增益。所以分層判斷，**任一項有變化就算成功**：
 
-- [ ] **比對畫面左側的增益列**：每成功開一個技能，敵人左邊會多一列（天空龍實測：1 → 6 → 1 → 1，每個技能各加一列）。點之前和之後各數一次，變多就算成功，不受可開次數影響。不加增益的技能（只轉珠、清盾）不適用。
-- [ ] **看版面是否改變**：轉珠類技能會換掉符石，比對 6×5 盤面即可。可和上一項並用，任一項有變就算成功。
-- [ ] **設定檔加 `max_taps`**：以上都判斷不了時的保底，最多點幾次就往下走。
-- 不建議用左上角的增益圖示：它會和屬性圖示輪流閃爍，而且隊長的技能會讓全隊一起出現，分不出是誰開的。
+1. 增益列**有任何改變**（變多、變少、換圖都算），不要只看變多。
+2. 6×5 盤面的符石改變（轉珠類）。
+3. 卡片從可用變成不可用（目前的做法）。
+
+- [ ] 點之前先確認畫面靜止（連續兩張截圖的盤面相同），否則動畫也會被當成改變。
+- [ ] 以上都沒變化時無法分辨「沒點到」和「發動了但看不出來」，用設定檔的 `max_taps` 當保底，最多點幾次就往下走。
+- [ ] 失敗時多開一次的代價，和少開一次的代價不同，由設定檔決定，預設寧可多點。
 
 ## 5. 轉珠（tos_auto_play）
 
-[tos_auto_play](https://github.com/BennyWang1007/tos_auto_play) 可以辨識盤面並自動轉珠。目前沒有腳本需要它，等有隊伍要用時再加：
+[tos_auto_play](https://github.com/BennyWang1007/tos_auto_play) 可以辨識盤面並自動轉珠。目前沒有腳本需要它。
 
-- [ ] 用 submodule 放在 `third_party/tos_auto_play`，可以鎖定版本。
-- [ ] 需要先執行 `c++/compile.bat` 產生 `get_route.exe`，找不到時要提示怎麼編譯。
-- [ ] 它的套件叫 `main`、`util`、`routing`，直接 import 容易撞名。建議在那邊先包成 `tos_auto_play` 套件；或是這邊只在需要時才載入。
-- [ ] 介面只要一個函式：輸入截圖，回傳路徑。拖曳沿用現有的 `ScriptTool.move_route`。
-- [ ] 設定檔加 `solve_board = true`，取代固定路徑的 `rune_move`。
+在 tos_auto_play 那邊：
+
+- [ ] 先把另一台電腦未 commit 的內容 commit 並 push。
+- [ ] repo 名維持 `tos_auto_play`，套件改用 src 結構並取名 `tos_solver`（它做的是解盤面，也不會和這邊的 `autoplay` 混淆）：
+
+  | 現在 | 改成 |
+  |---|---|
+  | `tosgame/`（`TosGame`、`Runes`、`MoveDir`） | `src/tos_solver/game/` |
+  | `util/read_board.py`、`effect/` | `src/tos_solver/vision/` |
+  | `routing/route_planning_c.py` | `src/tos_solver/solver.py` |
+  | `util/utils.py`、`util/events.py` 的 adb 部分 | `src/tos_solver/device.py`，只有自己的指令會用到 |
+  | `main/play_once.py`、`auto_play.py` | `src/tos_solver/__main__.py` |
+  | `templates/`、`config.ini` | `src/tos_solver/data/`，用套件路徑讀取，不依賴目前資料夾 |
+
+- [ ] 公開介面只要這些，輸入輸出都不碰 adb，才能用截圖測試：
+
+  ```python
+  from tos_solver import read_board, solve, is_available
+
+  board = read_board(screen, top_left=(0, 770), rune_size=150)   # 有不認得的符石時回傳 None
+  route = solve(board, effort="mid")                             # [(欄, 列), ...]，和現有的 grid_to_coords 相同
+  is_available()                                                 # get_route 執行檔是否已編譯
+  ```
+
+- [ ] 加 `pyproject.toml`、指令 `tos-solver`；編譯改成 `python -m tos_solver.build`，找不到執行檔時要說明怎麼編譯。
+- [ ] 選一個授權（目前沒有 LICENSE 檔）。
+
+在這邊：
+
+- [ ] `git submodule add https://github.com/BennyWang1007/tos_auto_play third_party/tos_auto_play`，再 `pip install -e third_party/tos_auto_play`。
+- [ ] `pyproject.toml` 加選用套件 `solver`；`farm.py` 只在設定檔有 `solve_board = true` 時才 import，其他人不裝也能用。
+- [ ] 拖曳沿用現有的 `ScriptTool.move_route`。

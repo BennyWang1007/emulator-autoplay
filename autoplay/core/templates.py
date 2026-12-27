@@ -131,7 +131,8 @@ class TemplateManifest:
         if search == "full":
             return None
         if isinstance(search, dict) and search.keys() == {"box"}:
-            return Box(*search["box"], width_height=True)
+            left, top, box_width, box_height = search["box"]
+            return Box(left, top, box_width, box_height, width_height=True)
         if position is None:
             raise ValueError(f"{self.path}: {name} needs a position for search = {search!r}")
 
