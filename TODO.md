@@ -71,7 +71,7 @@
 - [x] 貓戰：體力不足時用的是首領旗，不是貓罐頭，會自動按「是」（已補截圖測試）。
 - [ ] 貓戰：優先順序改成可以填角色名稱，換隊伍就不用重新數格子。
 - [x] Candy Crush 搬到 `autoplay/games/candy_crush/`，並移除 `script_kit.py`、`utils.py`、`core/legacy.py`。
-- [ ] Candy Crush：`candy play` 實跑一次（目前只用截圖驗證過），同時多收集截圖補測試，再決定要遮哪些內容。
+- [ ] Candy Crush：`candy play` 實跑一次，同時收集新的截圖來補測試。
 
 ## 4. 確認單技能是否真的發動
 
