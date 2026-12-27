@@ -103,6 +103,67 @@ search = "column"
 position = [384, 856]
 search = { pad = 60 }
 
+# ---- Finding a co-leader: the filter button of the list, and the window it opens ----
+[templates.coleader_filter_button]
+position = [804, 46]
+search = { pad = 10 }
+
+[templates.filter_reset]
+position = [736, 52]
+search = { pad = 10 }
+
+[templates.filter_close]
+position = [814, 52]
+search = { pad = 10 }
+
+[templates.filter_water]
+position = [50, 596]
+search = "row"
+
+[templates.filter_fire]
+position = [144, 596]
+search = "row"
+
+[templates.filter_earth]
+position = [238, 596]
+search = "row"
+
+[templates.filter_light]
+position = [332, 596]
+search = "row"
+
+[templates.filter_dark]
+position = [426, 596]
+search = "row"
+
+[templates.filter_god]
+position = [50, 786]
+search = "row"
+
+[templates.filter_demon]
+position = [144, 786]
+search = "row"
+
+[templates.filter_human]
+position = [238, 786]
+search = "row"
+
+[templates.filter_beast]
+position = [332, 786]
+search = "row"
+
+[templates.filter_dragon]
+position = [426, 786]
+search = "row"
+
+[templates.filter_elf]
+position = [520, 786]
+search = "row"
+
+[templates.filter_machine]
+position = [614, 786]
+search = "row"
+
 # ---- During and after a battle ----
 [templates.health_bar_icon]
 position = [32, 720]

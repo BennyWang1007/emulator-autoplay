@@ -2,6 +2,7 @@
 # his skill menu opens. The first seven skills usually finish the level; the rest are for when they do not.
 # The team may be in any order, with two 鋼多拉 including the co-leader.
 coleader = "武藤遊戲&破壞龍鋼多拉"
+coleader_filter = ["dark", "dragon"]
 potions = ["spirit_potion"]
 level_names = ["raid_long", "joint_operation_level_name_outer"]
 battle_start_wait = 10

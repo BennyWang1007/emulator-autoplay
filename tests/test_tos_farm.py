@@ -7,7 +7,7 @@ from autoplay.core.templates import TemplateManifest
 from autoplay.games.tos import ASSET_DIR
 from autoplay.games.tos.analyzer import CardScreenAnalyzer
 from autoplay.games.tos.farm import EMPTY_COLEADER_SLOTS, POPUPS, START_BUTTONS, Farm
-from autoplay.games.tos.profile import Profile, Skill, available_profiles, load_profile
+from autoplay.games.tos.profile import COLEADER_FILTERS, Profile, Skill, available_profiles, load_profile
 from test_runner import FakeTool
 
 RAID, GUILD, TERRY = "討伐戰_阿賴耶識", "公會任務_terry", "刷關_terry"
@@ -27,6 +27,11 @@ SKILL_MENU_TALL = "tos/skill_menu_tall.png"
 RAID_HOME = "tos/raid_home.png"
 RAID_CREATE = "tos/raid_create.png"
 RAID_CREATE_OLDER_EVENT = "tos/raid_create_older_event.png"
+PREPARE_SLIFER = "tos/raid_prepare_slifer.png"
+COLEADERS = "tos/coleader_list_unfiltered.png"
+COLEADERS_FILTERED = "tos/coleader_list_filtered.png"
+FILTER = "tos/coleader_filter.png"
+FILTER_ON = "tos/coleader_filter_dark_dragon.png"
 BATTLE_END = "tos/battle_end.png"
 
 START = (740, 1480)
@@ -74,6 +79,9 @@ class FarmTool(FakeTool):
         self.clicks.append((x, y))
         self.on_tap(x, y)
 
+    def swipe(self, x1, y1, x2, y2, duration):
+        self.clicks.append(("swipe", y1 - y2))
+
     def move_route(self, route, max_offset=0):
         self.clicks.append(("move", *route))
 
@@ -100,7 +108,7 @@ def play(load_image):
 def test_profiles_only_use_known_templates_and_cards(name):
     profile = load_profile(name)
     templates = TemplateManifest(ASSET_DIR).entries.keys()
-    assert {*profile.potions, *profile.level_names, *START_BUTTONS, *EMPTY_COLEADER_SLOTS, *POPUPS} <= templates
+    assert {*(f"filter_{name}" for name in COLEADER_FILTERS), *profile.potions, *profile.level_names, *START_BUTTONS, *EMPTY_COLEADER_SLOTS, *POPUPS} <= templates
     assert {profile.coleader, *(skill.card for skill in profile.skills if skill.card)} <= CardScreenAnalyzer.NAME_TO_ID.keys()
 
 
@@ -335,3 +343,70 @@ def test_loads_only_the_cards_it_needs(card_analyzer):
     assert card_analyzer.template_safezone_cache.keys() == {2771}
     with pytest.raises(ValueError, match="Unknown card"):
         card_analyzer.load_cards(["nobody"])
+
+
+# ---- Finding a co-leader ----
+OPEN_FILTER, SET_FILTER, PAGE, BACK = (829, 72), [(760, 76), (450, 619), (450, 809), (838, 76)], ("swipe", 1050), (89, 70)
+
+
+def near(clicks, expected):
+    """Compare taps, which may be a pixel off because screenshots are searched at half size."""
+    assert len(clicks) == len(expected), clicks
+    for click, target in zip(clicks, expected):
+        same = click == target if "swipe" in target else max(abs(a - b) for a, b in zip(click, target)) <= 2
+        assert same, clicks
+    return True
+
+
+@pytest.mark.parametrize("screen", [FILTER, FILTER_ON])
+@pytest.mark.parametrize("index, name", list(enumerate(COLEADER_FILTERS)))
+def test_filter_icons(load_image, screen, index, name):
+    """Every icon is found at its own place, also while another filter is on and this one is dimmed."""
+    from autoplay.core.templates import load_templates
+    tool = FarmTool()
+    tool.set_screen(load_image(screen))
+    assert tool.find_template_from_screen(load_templates(ASSET_DIR, 0.5)[f"filter_{name}"])
+    column, y = (index, 619) if index < 5 else (index - 5, 809)
+    near([tool.get_found_pos_unscaled()], [(74 + 94 * column, y)])
+
+
+@pytest.mark.parametrize("filter_screen", [FILTER, FILTER_ON])
+def test_filters_the_list_then_scrolls_then_gives_up(play, filter_screen):
+    search = [COLEADERS, filter_screen, COLEADERS, COLEADERS, COLEADERS]
+    farm, tool = play(SLIFER, *([PREPARE_SLIFER] + search) * 3, None)
+    taps = [OPEN_FILTER, *SET_FILTER, PAGE, PAGE]
+    near(tool.clicks, [(804, 440), *taps, BACK, (804, 440), *taps, BACK, (804, 440), *taps])
+    assert len(tool.screens) == 1       # stopped by itself
+
+
+def test_scrolls_without_a_filter(play):
+    _, tool = play(SLIFER, COLEADERS, COLEADERS, coleader_filter=())
+    assert tool.clicks == [PAGE, PAGE]
+
+
+def test_unknown_filter():
+    with pytest.raises(ValueError, match="unknown coleader_filter wind"):
+        Profile("test", "terry", coleader_filter=("wind",))
+
+
+@pytest.fixture
+def real_farm(load_image):
+    def real_farm(profile, *screens):
+        tool = FarmTool(map(load_image, screens))
+        profile = load_profile(profile)
+        analyzer = CardScreenAnalyzer((900, 1600), dont_load_templates=True)
+        try:
+            analyzer.load_cards({name for name in (profile.coleader, *(s.card for s in profile.skills)) if name})
+        except FileNotFoundError as error:
+            pytest.skip(str(error))
+        return Farm(tool, profile, analyzer, sleep=lambda seconds: None), tool
+    return real_farm
+
+
+@pytest.mark.card_images
+def test_finds_the_slifer_coleader_with_the_filter(real_farm):
+    farm, tool = real_farm(SLIFER, PREPARE_SLIFER, COLEADERS, FILTER, COLEADERS_FILTERED)
+    farm.run()
+    near(tool.clicks[:-1], [(804, 440), OPEN_FILTER, *SET_FILTER])
+    x, y = tool.clicks[-1]
+    assert x == 101 and 140 < y < 1430

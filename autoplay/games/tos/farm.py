@@ -22,6 +22,12 @@ SKILL_BOX_ABOVE_CONFIRM = {"top": 590, "bottom": 270}
 
 STUCK_SCREENS = 5
 
+COLEADER_LIST_BACK = (89, 70)
+# One page of the co-leader list; the last row stays visible as the first
+COLEADER_PAGE = (450, 1350, 450, 300)
+COLEADER_PAGES = 2          # how many pages to scroll down before giving up on the list
+COLEADER_SEARCHES = 3       # how many times to open the list before giving up
+
 
 class Farm:
     def __init__(
@@ -56,6 +62,12 @@ class Farm:
         self.card_slots: dict[str, list[int]] = {}
         self.chrono_moved = False
         self.stuck_screens = 0
+        self.coleader_searches = 0
+        self._new_coleader_search()
+
+    def _new_coleader_search(self) -> None:
+        self.coleaders_filtered = False
+        self.coleader_pages = 0
 
     def run(self) -> None:
         self.logger.info(f"Start {self.profile.name}: {self.profile.max_plays} plays, "
@@ -86,11 +98,14 @@ class Farm:
                 Rule("enter level", self._find(*profile.level_names)),
             ]
         rules += [
-            Rule("empty co-leader", self._find(*EMPTY_COLEADER_SLOTS)),
             Rule("confirm co-leader", self._find("confirm_coleader"), wait=1.5),
+            Rule("empty co-leader", self._find(*EMPTY_COLEADER_SLOTS), self._open_coleader_list, wait=1.5),
             # Before choosing a co-leader: this screen also shows the leader, who may be the same card
             Rule("start battle", self._find(*START_BUTTONS), self._start_battle, wait=profile.battle_start_wait),
             Rule("choose co-leader", self._coleader_listed, self._choose_coleader),
+            Rule("set co-leader filter", self._find("filter_reset"), self._set_coleader_filter, wait=2,
+                 when=lambda: bool(profile.coleader_filter)),
+            Rule("search co-leader", self._find("coleader_filter_button"), self._search_coleader, wait=2),
             Rule("use potion", self._find(*profile.potions), self._use_potion),
             Rule("close popup", self._find(*POPUPS)),
             Rule("play again", self._find("play_again"), self._leave_battle, wait=1),
@@ -238,6 +253,38 @@ class Farm:
     def _choose_coleader(self) -> None:
         _, position = self.analyzer.test_choose_coleader(self.profile.coleader)
         self.tool.click_unscaled(*position)
+
+    def _open_coleader_list(self) -> None:
+        self._new_coleader_search()
+        self.tool.click_found()
+
+    def _search_coleader(self) -> None:
+        """The co-leader is not on the visible part of the list: filter it, then scroll down, then open it again."""
+        if self.profile.coleader_filter and not self.coleaders_filtered:
+            self.tool.click_found()
+        elif self.coleader_pages < COLEADER_PAGES:
+            self.coleader_pages += 1
+            self.tool.swipe(*COLEADER_PAGE, duration=0.8)      # slow, or the list keeps rolling
+        else:
+            self.coleader_searches += 1
+            if self.coleader_searches >= COLEADER_SEARCHES:
+                self.logger.error(f"No co-leader {self.profile.coleader} on the list")
+                self.runner.stop("co-leader not found")
+                return
+            self.tool.click_unscaled(*COLEADER_LIST_BACK)
+
+    def _set_coleader_filter(self) -> None:
+        self.tool.click_found()     # tapping a filter that is still on would switch it off
+        self.sleep(1)
+        for name in self.profile.coleader_filter:
+            if self.tool.find_template_from_screen(self.templates[f"filter_{name}"]):
+                self.tool.click_found()
+                self.sleep(0.5)
+            else:
+                self.logger.warning(f"No filter {name!r} on the screen")
+        if self.tool.find_template_from_screen(self.templates["filter_close"]):
+            self.tool.click_found()
+            self.coleaders_filtered = True
 
     def _use_potion(self) -> None:
         if self.potions_used >= self.profile.max_potions:

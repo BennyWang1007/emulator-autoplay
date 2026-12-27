@@ -6,6 +6,11 @@ from pathlib import Path
 from autoplay.games.tos import PROFILE_DIR
 
 
+# What the co-leader list can be filtered by; each has a template "filter_<name>"
+COLEADER_FILTERS = ("water", "fire", "earth", "light", "dark",
+                    "god", "demon", "human", "beast", "dragon", "elf", "machine")
+
+
 @dataclass(frozen=True)
 class Skill:
     """One step in a battle: using the skill of a card, or moving runes to end the turn."""
@@ -38,6 +43,8 @@ class Skill:
 class Profile:
     name: str
     coleader: str       # a name in CardScreenAnalyzer.NAME_TO_ID
+    # Attribute and race to filter the list by when the co-leader is not on it, see COLEADER_FILTERS
+    coleader_filter: tuple[str, ...] = ()
     # Used one after another, starting over after the last. Each waits until its card is ready.
     skills: tuple[Skill, ...] = ()
     max_plays: int = 100
@@ -55,6 +62,10 @@ class Profile:
     chrono_to_leader: bool = False
     # Show the emulator and pause when the next skill stays unavailable
     pause_when_stuck: bool = False
+
+    def __post_init__(self) -> None:
+        if unknown := set(self.coleader_filter) - set(COLEADER_FILTERS):
+            raise ValueError(f"unknown coleader_filter {', '.join(sorted(unknown))}")
 
 
 def available_profiles() -> list[str]:
