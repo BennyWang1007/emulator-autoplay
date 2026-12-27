@@ -1,13 +1,15 @@
-
+"""Save a screenshot of the connected device to screenshot_dir (see config.example.toml)."""
 from datetime import datetime
 
 from autoplay.config import config
-from script_kit import ScriptTool
+from autoplay.core.script_tool import ScriptTool
 
-script_tool = ScriptTool()
 
-now = datetime.now()
-current_time = now.strftime("%Y-%m-%d_%H-%M-%S")
-print("Current Time =", current_time)
-path = str(config.screenshot_dir / f"screenshot_{current_time}.png")
-script_tool.screencap(save=True, path=path)
+def main() -> None:
+    path = config.screenshot_dir / f"screenshot_{datetime.now():%Y-%m-%d_%H-%M-%S}.png"
+    ScriptTool().screencap(save=True, path=str(path))
+    print(f"Saved {path}")
+
+
+if __name__ == "__main__":
+    main()
