@@ -103,6 +103,11 @@ search = "column"
 position = [384, 856]
 search = { pad = 60 }
 
+# The window of a raid that was entered before but not finished
+[templates.raid_challenge]
+position = [214, 998]
+search = "column"
+
 # ---- Finding a co-leader: the filter button of the list, and the window it opens ----
 [templates.coleader_filter_button]
 position = [804, 46]

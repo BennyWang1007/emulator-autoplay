@@ -17,6 +17,9 @@ POPUPS = ("stamina_recovered", "spirit_recovered", "level_up", "first_level_clea
 
 MENU_CENTRE_X = 450
 BACK_BUTTON = (89, 245)
+RAID_WINDOW_BACK_X = 616
+# An unfinished raid opens again after 3 minutes, or when somebody else is done with it
+RAID_RETRY_SECONDS = 240
 # Skill menus differ in height, but the boxes are always this far above the confirm button
 SKILL_BOX_ABOVE_CONFIRM = {"top": 590, "bottom": 270}
 
@@ -37,10 +40,13 @@ class Farm:
         profile: Profile,
         analyzer: CardScreenAnalyzer | None = None,
         sleep: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.tool = tool
         self.profile = profile
         self.sleep = sleep
+        self.clock = clock
+        self.raid_retry_at = 0.0
         self.logger = Logger("tos")
         self.templates = load_templates(ASSET_DIR, tool.scale_factor)
         if analyzer is None:
@@ -94,6 +100,8 @@ class Farm:
             rules.append(Rule("no skill ready", in_battle, self._no_skill_ready, wait=1))
         if profile.level_names:
             rules += [
+                Rule("wait for raid", lambda: True, lambda: None, wait=2, when=lambda: self.clock() < self.raid_retry_at),
+                Rule("unfinished raid", self._find("raid_challenge"), self._challenge_raid, wait=1.5),
                 Rule("go to rewards", self._find("raid_go_to_rewards"), wait=1),
                 Rule("rewards received", self._rewards_received, self.tool.click_found, wait=1),
                 Rule("leave rewards", self._find("raid_no_rewards"), lambda: self.tool.click_unscaled(*BACK_BUTTON)),
@@ -270,6 +278,17 @@ class Farm:
         return True
 
     # ---- Between battles ----
+    def _challenge_raid(self) -> None:
+        """Enter a raid again that was not finished, or come back later while its button is grey."""
+        x, y = self.tool.get_found_pos_unscaled()
+        blue, _, red = self.tool.original_screen[y - 25:y + 25, x - 100:x + 100].reshape(-1, 3).mean(axis=0)
+        if blue - red > 40:
+            self.tool.click_unscaled(x, y)
+            return
+        self.logger.info(f"The raid cannot be entered yet, trying again in {RAID_RETRY_SECONDS} seconds")
+        self.tool.click_unscaled(RAID_WINDOW_BACK_X, y)
+        self.raid_retry_at = self.clock() + RAID_RETRY_SECONDS
+
     def _rewards_received(self) -> bool:
         """The list of new rewards is shown; its confirm button appears once all are revealed."""
         return (self.tool.find_template_from_screen(self.templates["raid_rewards_received"])

@@ -492,3 +492,38 @@ def test_unlock_needs_a_slot(tmp_path):
         Profile("test", "terry", unlock=Skill(KEITH))
     (tmp_path / "locked.toml").write_text(f'coleader = "terry"\n[unlock]\ncard = "{KEITH}"\nslot = 3', encoding="utf-8")
     assert load_profile("locked", tmp_path).unlock == Skill(KEITH, slot=3)
+
+
+# ---- A raid that was not finished ----
+UNFINISHED_HOME = "tos/raid_home_unfinished.png"
+UNFINISHED_READY = "tos/raid_unfinished_ready.png"
+UNFINISHED_WAITING = "tos/raid_unfinished_waiting.jpg"
+
+
+def test_challenges_an_unfinished_raid(play):
+    _, tool = play(SLIFER, UNFINISHED_HOME, UNFINISHED_READY)
+    near(tool.clicks[1:], [(279, 1019)])
+    assert abs(tool.clicks[0][1] - 1064) <= 4       # the row of the raid
+
+
+def test_waits_until_an_unfinished_raid_opens_again(load_image):
+    now = [0.0]
+    screens = [UNFINISHED_WAITING, *[UNFINISHED_HOME] * 8]
+    tool = FarmTool(map(load_image, screens))
+    farm = Farm(tool, load_profile(SLIFER), FakeAnalyzer(), sleep=lambda seconds: None, clock=lambda: now[0])
+    farm.runner.step()
+    near(tool.clicks, [(616, 1062)])
+    for now[0] in (1, 100, 239):
+        farm.runner.step()
+    assert len(tool.clicks) == 1
+    now[0] = 241
+    farm.runner.step()
+    assert len(tool.clicks) == 2                    # opens the raid again
+
+
+@pytest.mark.parametrize("screen", [RAID_HOME, RAID_CREATE, PREPARE_SLIFER, NO_STAMINA, "tos/raid_rewards_full.png"])
+def test_other_screens_are_not_an_unfinished_raid(load_image, screen):
+    tool = FarmTool()
+    farm = Farm(tool, load_profile(SLIFER), FakeAnalyzer())
+    tool.set_screen(load_image(screen))
+    assert not tool.find_template_from_screen(farm.templates["raid_challenge"])
