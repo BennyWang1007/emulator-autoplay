@@ -2,10 +2,13 @@
 import time
 from collections.abc import Callable
 
+import cv2
+from cv2.typing import MatLike
+
 from autoplay.core.logger import Logger
 from autoplay.core.runner import GameRunner, Rule
 from autoplay.core.script_tool import ScriptTool
-from autoplay.core.templates import load_templates
+from autoplay.core.templates import Template, load_templates
 from autoplay.games.tos import ASSET_DIR
 from autoplay.games.tos.analyzer import CardScreenAnalyzer
 from autoplay.games.tos.profile import Profile, Skill
@@ -32,6 +35,7 @@ BACK_BUTTON = (89, 245)
 RAID_WINDOW_BACK_X = 616
 # An unfinished raid opens again after 3 minutes, or when somebody else is done with it
 RAID_RETRY_SECONDS = 240
+RAID_DEFEATS = 3            # how many times in a row to lose a raid before asking the user
 # Skill menus differ in height, but the boxes are always this far above the confirm button
 SKILL_BOX_ABOVE_CONFIRM = {"top": 590, "bottom": 270}
 
@@ -68,6 +72,7 @@ class Farm:
 
         self.plays = 0
         self.potions_used = 0
+        self.defeats = 0        # raids lost in a row
         self._new_battle(started=False)
 
         self.runner = GameRunner(
@@ -153,6 +158,10 @@ class Farm:
             Rule("retry connection", self._find("connection_retry"), wait=3),
             # Shown when the game starts again in the middle of a battle
             Rule("continue unfinished battle", self._find("unfinished_battle_continue"), wait=3),
+            # Before the rule for other levels. The raid is entered again by the rules for an unfinished one
+            Rule("raid lost", self._raid_lost, self._leave_lost_raid, wait=2, when=lambda: bool(self.profile.level_names)),
+            # Never tap here: some levels offer to revive the team with a magic stone
+            Rule("game over", self._team_died, lambda: self._hand_over("The team died")),
             Rule("close popup", self._find(*POPUPS)),
             *self._login_rules(),
         ]
@@ -171,6 +180,12 @@ class Farm:
         """Whether the window is shown; its confirm button is then the last thing that was found."""
         return lambda: (self.tool.find_template_from_screen(self.templates[name])
                         and self.tool.find_template_from_screen(self.templates["login_confirm"]))
+
+    def _team_died(self) -> bool:
+        """The red words GAME OVER are shown. The level stays visible behind them, so compare only what is red."""
+        template = self.templates["game_over"]
+        assert isinstance(template, Template)
+        return self.tool.find_image_center(redness(self.tool.screen), template.template, scan_area=template.scan_area)
 
     def _find(self, *names: str) -> list:
         return [self.templates[name] for name in names]
@@ -316,8 +331,24 @@ class Farm:
         if not self._reached_max_plays():
             self.tool.click_found()
 
+    def _raid_lost(self) -> bool:
+        """GAME OVER in a raid; its only button leaves the battle, and is then the last thing that was found."""
+        return (self._team_died() and self.tool.find_template_from_screen(self.templates["raid_over"])
+                and self.tool.find_template_from_screen(self.templates["login_confirm"]))
+
+    def _leave_lost_raid(self) -> None:
+        if self.battle_started:
+            self.battle_started = False         # not a finished play
+            self.defeats += 1
+            if self.defeats >= RAID_DEFEATS:
+                self.defeats = 0
+                self._hand_over(f"Lost {RAID_DEFEATS} raids in a row")
+                return
+        self.tool.click_found()
+
     def _count_play(self) -> None:
         self.plays += 1
+        self.defeats = 0
         self.battle_started = False
 
     def _reached_max_plays(self) -> bool:
@@ -430,6 +461,12 @@ class Farm:
             self.tool.click_unscaled(*confirm)
             self.potions_used += 1
             self.logger.info(f"Used potion {self.potions_used}/{self.profile.max_potions}")
+
+
+def redness(image: MatLike) -> MatLike:
+    """How much redder than blue and green each pixel is; grey, white and every other colour become black."""
+    blue, green, red = cv2.split(image)
+    return cv2.subtract(red, cv2.max(blue, green))
 
 
 def show_emulator() -> None:

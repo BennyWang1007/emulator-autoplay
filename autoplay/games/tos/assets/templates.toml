@@ -158,6 +158,17 @@ position = [278, 404]
 position = [378, 592]
 search = "column"
 
+# The word GAME, above the window that opens when the team dies. Not a plain cut-out, but how red each pixel is:
+# made with redness() in farm.py, since the level behind the letters is always another
+[templates.game_over]
+position = [100, 364]
+search = "column"
+
+# The message under GAME OVER in a raid, which cannot be revived
+[templates.raid_over]
+position = [356, 708]
+search = "column"
+
 [templates.raid_bag_full]
 position = [350, 384]
 search = "column"

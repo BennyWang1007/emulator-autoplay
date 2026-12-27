@@ -554,6 +554,44 @@ def test_every_profile_continues_an_unfinished_battle(play, profile):
     near(tool.clicks, [(281, 972)])         # the button on the right gives the battle up
 
 
+@pytest.mark.parametrize("profile", available_profiles())
+@pytest.mark.parametrize("screen", ["no_revive", "can_revive", "leave"])      # two levels, with other backgrounds
+def test_every_profile_hands_over_when_the_team_dies(play, profile, screen, monkeypatch):
+    shown = []
+    monkeypatch.setattr("autoplay.games.tos.farm.show_emulator", lambda: shown.append(1))
+    monkeypatch.setattr(FarmTool, "pause", lambda self: setattr(self, "quit", True), raising=False)
+    _, tool = play(profile, *[f"tos/game_over_{screen}.png"] * 2)
+    assert shown == [1]
+    assert tool.clicks == []
+
+
+@pytest.mark.parametrize("profile", [RAID, MORIARTY, SLIFER])
+def test_leaves_a_lost_raid_and_waits(play, profile):
+    farm, tool = play(profile, PREPARE, "tos/game_over_raid.png", "tos/raid_defeated.png",
+                      UNFINISHED_HOME, UNFINISHED_WAITING)
+    near([tool.clicks[1], tool.clicks[2], tool.clicks[4]], [(451, 861), (152, 1463), (616, 1062)])
+    assert farm.plays == 0
+    assert farm.raid_retry_at > farm.clock()
+
+
+def test_hands_over_after_losing_three_raids_in_a_row(play, monkeypatch):
+    shown = []
+    monkeypatch.setattr("autoplay.games.tos.farm.show_emulator", lambda: shown.append(1))
+    monkeypatch.setattr(FarmTool, "pause", lambda self: None, raising=False)
+    farm, tool = play(SLIFER, *[PREPARE, "tos/game_over_raid.png"] * 3)
+    assert shown == [1]
+    assert len(tool.clicks) == 5                    # three starts, but only two of the windows
+    assert farm.plays == 0
+
+
+def test_other_screens_are_not_game_over(load_image):
+    tool = FarmTool()
+    farm = Farm(tool, load_profile(SLIFER), FakeAnalyzer())
+    for path in sorted((FIXTURES / "tos").iterdir()):
+        tool.set_screen(load_image(f"tos/{path.name}"))
+        assert farm._team_died() == path.name.startswith("game_over"), path.name
+
+
 def test_other_screens_have_no_unfinished_battle(load_image):
     tool = FarmTool()
     farm = Farm(tool, load_profile(SLIFER), FakeAnalyzer())
