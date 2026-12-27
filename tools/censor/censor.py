@@ -101,6 +101,7 @@ IMAGES = {
     # Windows that may appear at any time
     "connection_lost.png": ["profile"],
     "download_failed.png": ["profile"],
+    "unfinished_battle.png": [],
     # Raids, with a window in front of a blurred screen
     "raid_bag_full.png": ["profile", "bag"],
     "raid_rewards_full.png": ["profile"],

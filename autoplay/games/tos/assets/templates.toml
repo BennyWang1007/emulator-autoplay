@@ -108,6 +108,11 @@ search = { pad = 60 }
 position = [410, 838]
 search = "column"
 
+# "You have an unfinished battle"; the other button gives it up
+[templates.unfinished_battle_continue]
+position = [240, 950]
+search = "column"
+
 [templates.raid_bag_full]
 position = [350, 384]
 search = "column"

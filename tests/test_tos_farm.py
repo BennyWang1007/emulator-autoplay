@@ -8,6 +8,7 @@ from autoplay.games.tos import ASSET_DIR
 from autoplay.games.tos.analyzer import CardScreenAnalyzer
 from autoplay.games.tos.farm import EMPTY_COLEADER_SLOTS, POPUPS, START_BUTTONS, Farm
 from autoplay.games.tos.profile import COLEADER_FILTERS, Profile, Skill, available_profiles, load_profile
+from conftest import FIXTURES
 from test_runner import FakeTool
 
 RAID, GUILD, TERRY = "討伐戰_阿賴耶識", "公會任務_terry", "刷關_terry"
@@ -545,6 +546,23 @@ def test_pauses_when_the_bag_is_full(play, monkeypatch):
 def test_every_profile_retries_a_lost_connection_without_a_limit(play, profile, screen, y):
     _, tool = play(profile, *[screen] * 12)
     near(tool.clicks, [(451, y)] * 12)
+
+
+@pytest.mark.parametrize("profile", available_profiles())
+def test_every_profile_continues_an_unfinished_battle(play, profile):
+    _, tool = play(profile, "tos/unfinished_battle.png")
+    near(tool.clicks, [(281, 972)])         # the button on the right gives the battle up
+
+
+def test_other_screens_have_no_unfinished_battle(load_image):
+    tool = FarmTool()
+    farm = Farm(tool, load_profile(SLIFER), FakeAnalyzer())
+    found = []
+    for path in sorted((FIXTURES / "tos").iterdir()):
+        tool.set_screen(load_image(f"tos/{path.name}"))
+        if tool.find_template_from_screen(farm.templates["unfinished_battle_continue"]):
+            found.append(path.name)
+    assert found == ["unfinished_battle.png"]
 
 
 @pytest.mark.parametrize("screen", [BATTLE, PREPARE, RAID_HOME, UNFINISHED_READY, UNFINISHED_WAITING, NO_STAMINA,

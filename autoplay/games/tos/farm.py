@@ -133,6 +133,8 @@ class Farm:
         return [
             # The server may need many tries, so there is no limit
             Rule("retry connection", self._find("connection_retry"), wait=3),
+            # Shown when the game starts again in the middle of a battle
+            Rule("continue unfinished battle", self._find("unfinished_battle_continue"), wait=3),
             Rule("close popup", self._find(*POPUPS)),
         ]
 
