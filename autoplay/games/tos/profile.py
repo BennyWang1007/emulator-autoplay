@@ -8,7 +8,10 @@ from autoplay.games.tos import PROFILE_DIR
 
 @dataclass(frozen=True)
 class Skill:
-    card: str           # a name in CardScreenAnalyzer.NAME_TO_ID
+    """One step in a battle: using the skill of a card, or moving runes to end the turn."""
+    card: str = ""      # a name in CardScreenAnalyzer.NAME_TO_ID
+    # Instead of a card: rune positions (column, row) to drag through
+    move: tuple[tuple[int, int], ...] = ()
     # Position in the team, 0 is the leader. Leave out to find the card wherever it is
     slot: int | None = None
     # Without slot: which one to use when the team has several of this card, counted from the left
@@ -27,6 +30,8 @@ class Skill:
     def __post_init__(self) -> None:
         if self.choose not in ("", "top", "bottom"):
             raise ValueError(f'{self.card}: choose must be "top" or "bottom", not {self.choose!r}')
+        if bool(self.card) == bool(self.move):
+            raise ValueError("A skill needs either a card or a move")
 
 
 @dataclass(frozen=True)

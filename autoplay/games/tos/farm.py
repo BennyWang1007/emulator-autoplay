@@ -38,7 +38,7 @@ class Farm:
         self.templates = load_templates(ASSET_DIR, tool.scale_factor)
         if analyzer is None:
             analyzer = CardScreenAnalyzer(tool.get_screen_size(), dont_load_templates=True)
-            analyzer.load_cards({profile.coleader, *(skill.card for skill in profile.skills)})
+            analyzer.load_cards({profile.coleader, *(skill.card for skill in profile.skills if skill.card)})
         self.analyzer = analyzer
 
         self.plays = 0
@@ -139,6 +139,8 @@ class Farm:
 
     def _skill_ready(self) -> bool:
         skill = self.profile.skills[self.next_skill]
+        if skill.move:
+            return self.tool.find_template_from_screen(self.templates["health_bar_icon"])
         slot = self._slot_of(skill)
         card_id = self.analyzer.name_to_id(skill.card)
         if slot is None or self.analyzer.test_position_and_avail(slot, card_id) != (True, True):
@@ -151,6 +153,11 @@ class Farm:
 
     def _use_skill(self) -> None:
         skill = self.profile.skills[self.next_skill]
+        if skill.move:
+            self.tool.move_route([self.analyzer.grid_to_coords(position) for position in skill.move], max_offset=5)
+            self.sleep(skill.wait)
+            self._skill_done()
+            return
         slot = self._slot_of(skill)
         assert slot is not None
         if skill.toggle and self.analyzer.is_skill_on(slot):
@@ -160,7 +167,8 @@ class Farm:
         if skill.choose:
             self.sleep(1.5)
             confirm = self._find_confirm_button()
-            if confirm is None:
+            # Any other window may offer to spend something, such as reviving with a magic stone
+            if confirm is None or not self.tool.find_template_from_screen(self.templates["skill_menu_info"]):
                 self.logger.warning(f"No skill menu for {skill.card}, trying again")
                 return
             self.tool.click_unscaled(MENU_CENTRE_X, confirm[1] - SKILL_BOX_ABOVE_CONFIRM[skill.choose])

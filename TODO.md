@@ -55,6 +55,8 @@
 ## 3. 搬移
 
 - [ ] 神魔：下次打討伐戰時實跑 `討伐戰_阿賴耶識`、`討伐戰_莫里亞蒂`（舊腳本已封存）。
+- [ ] 神魔：實跑驗證天空龍新增的「隊長技能 2 → 空轉 → 鋼多拉技能 1」。
+- [ ] 神魔：戰死時的畫面還沒有截圖，程式目前會停在那裡不動；存一張，再決定要放棄還是停止。
 - [ ] 神魔：合體技選單還沒有截圖，遇到時存一張加進測試。
 - [ ] 神魔：把 `CardScreenAnalyzer.test_*` 改名，避免和測試混淆。
 - [ ] 貓戰：`cats battle`、`cats expedition` 各實跑一次（目前只用截圖驗證過）。
@@ -84,7 +86,7 @@
 
 在 tos_auto_play 那邊：
 
-- [ ] 先把另一台電腦未 commit 的內容 commit 並 push。
+- [ ] 筆電 `D:\project\tos_auto_play` 和 GitHub 同步，未 commit 的只有註解掉一行 import 和空的 `__init__.py`。但有些原始碼被 `.gitignore` 排除，只存在筆電：`util/animation.py`、`c++/main.cpp`、`c++/bench_mark.cpp`、`test_*.py`，要留的先加進版控。
 - [ ] repo 名維持 `tos_auto_play`，套件改用 src 結構並取名 `tos_solver`（它做的是解盤面，也不會和這邊的 `autoplay` 混淆）：
 
   | 現在 | 改成 |

@@ -17,6 +17,11 @@ position = [216, 1200]
 image = "terry_icon.png"
 position = [20, 588]
 
+# The (i) in the corner of each box of a skill menu
+[templates.skill_menu_info]
+position = [728, 472]
+search = "column"
+
 [templates.mondana]
 position = [172, 600]
 

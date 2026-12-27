@@ -101,7 +101,7 @@ def test_profiles_only_use_known_templates_and_cards(name):
     profile = load_profile(name)
     templates = TemplateManifest(ASSET_DIR).entries.keys()
     assert {*profile.potions, *profile.level_names, *START_BUTTONS, *EMPTY_COLEADER_SLOTS, *POPUPS} <= templates
-    assert {profile.coleader, *(skill.card for skill in profile.skills)} <= CardScreenAnalyzer.NAME_TO_ID.keys()
+    assert {profile.coleader, *(skill.card for skill in profile.skills if skill.card)} <= CardScreenAnalyzer.NAME_TO_ID.keys()
 
 
 @pytest.mark.parametrize("profile", [RAID, SLIFER])
@@ -194,6 +194,9 @@ def test_slifer_team_in_any_order(play, team):
         None, None, None, None,     # 巨神兵, whose first tap is missed
         None, None,                 # 青眼白龍, and a look whether it worked
         *[None, SKILL_MENU] * 4,    # both 鋼多拉, twice
+        None, SKILL_MENU,           # not finished: the leader's second skill
+        BATTLE,                     # move a rune
+        *[None, SKILL_MENU] * 2,    # both 鋼多拉 again
         ready=[(slot, card) for slot, card in enumerate(team) if card], cooldown=[BLUE_EYES],
         toggles={team.index(OBELISK): 2},
     )
@@ -203,12 +206,14 @@ def test_slifer_team_in_any_order(play, team):
         tap(team.index(BLUE_EYES)),
         tap(first), *skill_1, tap(second), *skill_1,
         tap(first), *skill_2, tap(second), *skill_2,
+        tap(0), *skill_2, MOVE,
+        tap(first), *skill_1, tap(second), *skill_1,
     ]
     assert farm.next_skill == 0
 
 
 def test_skill_that_is_already_on_is_left_alone(play):
-    profile = Profile("test", "terry", skills=(Skill("terry", 1, toggle=True), Skill("terry", 2)))
+    profile = Profile("test", "terry", skills=(Skill("terry", slot=1, toggle=True), Skill("terry", slot=2)))
     _, tool = play(profile, None, None, None, ready=[(1, "terry"), (2, "terry")], cooldown=["terry"], toggles={1: 0})
     assert tool.clicks == [(375, 695)]
 
@@ -237,13 +242,13 @@ def test_enters_the_long_raid_of_any_event(play, profile, screen, click):
     (SKILL_MENU_TALL, "bottom", (450, 954), (280, 1224)),
 ])
 def test_skill_menu(play, menu, choose, box, confirm):
-    profile = Profile("test", "terry", skills=(Skill("terry", 1, choose=choose, taps=((10, 20), (30, 40))),))
+    profile = Profile("test", "terry", skills=(Skill("terry", slot=1, choose=choose, taps=((10, 20), (30, 40))),))
     _, tool = play(profile, None, menu, ready=[(1, "terry")])
     assert tool.clicks == [(225, 695), box, confirm, (10, 20), (30, 40)]
 
 
 def test_skill_is_retried_when_its_menu_does_not_open(play):
-    profile = Profile("test", "terry", skills=(Skill("terry", 1, choose="top"), Skill("terry", 2)))
+    profile = Profile("test", "terry", skills=(Skill("terry", slot=1, choose="top"), Skill("terry", slot=2)))
     farm, tool = play(profile, None, None, None, SKILL_MENU, ready=[(1, "terry"), (2, "terry")])
     assert tool.clicks == [(225, 695), (225, 695), (450, 606), (280, 1196)]
     assert farm.next_skill == 1
@@ -257,14 +262,28 @@ def test_skill_is_retried_when_its_menu_does_not_open(play):
     ("", (False, True), True),
 ])
 def test_double_skill_waits_for_the_chosen_skill(play, choose, icons, used):
-    profile = Profile("test", "terry", skills=(Skill("terry", 1, choose=choose),))
+    profile = Profile("test", "terry", skills=(Skill("terry", slot=1, choose=choose),))
     farm, tool = play(profile, None, SKILL_MENU, ready=[(1, "terry")], double_skills=icons)
     assert bool(tool.clicks) == used
 
 
+def test_never_confirms_a_window_that_is_not_a_skill_menu(play):
+    # This one also has a confirm button, and its first choice costs a magic stone
+    profile = Profile("test", "terry", skills=(Skill("terry", slot=1, choose="top"),))
+    farm, tool = play(profile, None, NO_STAMINA, ready=[(1, "terry")])
+    assert tool.clicks == [(225, 695)]
+    assert farm.next_skill == 0
+
+
+def test_skill_is_a_card_or_a_move():
+    for arguments in ({}, {"card": "terry", "move": ((0, 0), (0, 1))}):
+        with pytest.raises(ValueError, match="either a card or a move"):
+            Skill(**arguments)
+
+
 def test_choose_must_be_top_or_bottom():
     with pytest.raises(ValueError, match="choose must be"):
-        Skill("terry", 0, choose="left")
+        Skill("terry", slot=0, choose="left")
 
 
 def test_moriarty_plays_the_opening_then_hands_over(play, monkeypatch):
