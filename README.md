@@ -31,4 +31,5 @@ python -m pytest                                   # 離線測試，不需要模
 - `leader`：進關前會核對隊長、技能要用的卡和戰友，不符就停止，不會進關
 - `[unlock]`：技能被敵人束縛（鎖鍊）時，一直點這張卡直到解開；鎖住時認不出卡片，所以一定要填 `slot`
 - 卡圖放在 `tos_assets/`、截圖放在 `screenshots/`；要改位置就複製 `config.example.toml` 為 `config.local.toml` 再修改
+- 測試截圖要先遮蔽個資才能放進 `tests/fixtures/`，流程見 [tools/censor/README.md](tools/censor/README.md)
 - 舊腳本封存在 `archive/`，待辦事項見 [TODO.md](TODO.md)

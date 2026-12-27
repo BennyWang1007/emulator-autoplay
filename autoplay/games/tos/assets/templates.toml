@@ -186,6 +186,8 @@ image = "platinum_card_icon.png"
 search = { box = [60, 1000, 800, 600] }
 
 [templates.first_level_clear]
+position = [392, 688]
+search = { pad = 60 }
 
 [templates.skill_lv_up]
 
