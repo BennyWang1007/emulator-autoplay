@@ -321,6 +321,14 @@ class CardScreenAnalyzer:
         # print(f"Double Skill Avail Test at pos {pos_index}: values = ({val_a1:.4f}, {val_a2:.4f})")
         return val_a1 >= 0.4, val_a2 >= 0.4
 
+    def is_skill_on(self, pos_index: int) -> bool:
+        """Whether the card shows the crossed swords of a skill that stays on until it is tapped again."""
+        icon = cv2.imread(str(ASSET_DIR / "skill_on.png"))
+        assert icon is not None, "skill_on.png not found"
+        x: int = self.card_lefts[pos_index] + self.icon_size // 2
+        corner: MatLike = self.screen[self.card_top:self.card_top + 80, x:x + self.icon_size // 2 + 5]
+        return float(cv2.matchTemplate(corner, icon, cv2.TM_CCOEFF_NORMED).max()) >= self.MATCHING_THRESHOLD
+
     @classmethod
     def name_to_id(cls, name: str) -> int:
         return cls.NAME_TO_ID.get(name, -1)

@@ -13,9 +13,10 @@ from autoplay.games.tos.profile import Profile, Skill
 # The button moves with the level and game version, so accept every known position
 START_BUTTONS = ("confirm_to_battle", "confirm_to_battle_high", "confirm_to_battle_wide", "confirm_to_battle_low")
 EMPTY_COLEADER_SLOTS = ("is_empty_coleader1", "is_empty_coleader2", "is_empty_coleader3", "is_empty_coleader_new")
-POPUPS = ("stamina_recovered", "level_up", "first_level_clear", "skill_lv_up")
+POPUPS = ("stamina_recovered", "spirit_recovered", "level_up", "first_level_clear", "skill_lv_up")
 
 MENU_CENTRE_X = 450
+BACK_BUTTON = (89, 245)
 # Skill menus differ in height, but the boxes are always this far above the confirm button
 SKILL_BOX_ABOVE_CONFIRM = {"top": 590, "bottom": 270}
 
@@ -76,7 +77,14 @@ class Farm:
         if profile.pause_when_stuck:
             rules.append(Rule("no skill ready", in_battle, self._no_skill_ready, wait=1))
         if profile.level_names:
-            rules.append(Rule("enter level", self._find(*profile.level_names)))
+            rules += [
+                Rule("go to rewards", self._find("raid_go_to_rewards"), wait=1),
+                Rule("rewards received", self._rewards_received, self.tool.click_found, wait=1),
+                Rule("leave rewards", self._find("raid_no_rewards"), lambda: self.tool.click_unscaled(*BACK_BUTTON)),
+                # Before entering a level: every reward in the list carries the name of its level
+                Rule("claim all rewards", self._find("raid_claim_all"), wait=2),
+                Rule("enter level", self._find(*profile.level_names)),
+            ]
         rules += [
             Rule("empty co-leader", self._find(*EMPTY_COLEADER_SLOTS)),
             Rule("confirm co-leader", self._find("confirm_coleader"), wait=1.5),
@@ -145,6 +153,9 @@ class Farm:
         skill = self.profile.skills[self.next_skill]
         slot = self._slot_of(skill)
         assert slot is not None
+        if skill.toggle and self.analyzer.is_skill_on(slot):
+            self._skill_done()      # tapping would switch it off
+            return
         self.tool.click_unscaled(*self.analyzer.grid_to_coords((slot, -1)))
         if skill.choose:
             self.sleep(1.5)
@@ -161,12 +172,15 @@ class Farm:
                 self.tool.click_unscaled(x, y)
                 self.sleep(0.5)
         self.sleep(skill.wait)
-        if not skill.choose and not skill.stays_ready:
+        if not skill.choose:
             self.tool.screencap()
             self.analyzer.set_screen(self.tool.original_screen)
-            if self._skill_ready():
-                self.logger.warning(f"{skill.card} is still ready, trying again")
+            if not self.analyzer.is_skill_on(slot) if skill.toggle else self._skill_ready():
+                self.logger.warning(f"The skill of {skill.card} did not start, trying again")
                 return
+        self._skill_done()
+
+    def _skill_done(self) -> None:
         self.next_skill = (self.next_skill + 1) % len(self.profile.skills)
         self.stuck_screens = 0
 
@@ -205,6 +219,11 @@ class Farm:
         return True
 
     # ---- Between battles ----
+    def _rewards_received(self) -> bool:
+        """The list of new rewards is shown; its confirm button appears once all are revealed."""
+        return (self.tool.find_template_from_screen(self.templates["raid_rewards_received"])
+                and self.tool.find_template_from_screen(self.templates["raid_rewards_confirm"]))
+
     def _coleader_listed(self) -> bool:
         return self.analyzer.test_choose_coleader(self.profile.coleader)[0]
 

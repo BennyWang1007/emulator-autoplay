@@ -11,10 +11,9 @@ card = "闇遊戲&歐西里斯的天空龍"
 choose = "top"
 wait = 3
 
-# Its skill can be switched off again by tapping, so tap it only once
 [[skills]]
 card = "海馬瀨人&歐貝利斯克的巨神兵"
-stays_ready = true
+toggle = true
 wait = 3
 
 [[skills]]

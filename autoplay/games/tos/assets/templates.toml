@@ -77,6 +77,27 @@ search = "full"
 position = [558, 590]
 search = "full"
 
+# ---- Raid rewards: no new raid can start once too many are left unclaimed ----
+[templates.raid_go_to_rewards]
+position = [244, 888]
+search = { pad = 60 }
+
+[templates.raid_claim_all]
+position = [680, 1344]
+
+[templates.raid_rewards_received]
+position = [386, 414]
+search = "column"
+
+# Darker than the other confirm buttons
+[templates.raid_rewards_confirm]
+position = [410, 1086]
+search = "column"
+
+[templates.raid_no_rewards]
+position = [384, 856]
+search = { pad = 60 }
+
 # ---- During and after a battle ----
 [templates.health_bar_icon]
 position = [32, 720]
@@ -122,6 +143,10 @@ search = "column"
 [templates.spirit_potion]
 position = [144, 824]
 search = "full"
+
+[templates.spirit_recovered]
+position = [392, 690]
+search = { pad = 60 }
 
 [templates.confirm_use_potion]
 position = [220, 1368]

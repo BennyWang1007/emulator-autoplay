@@ -20,9 +20,9 @@ class Skill:
     # Screen positions to tap afterwards, for skills that ask to pick runes
     taps: tuple[tuple[int, int], ...] = ()
     wait: float = 1.0   # seconds for the skill animation
-    # A skill without a menu is tapped until its card is no longer ready. Set this if the card stays
-    # ready after use, so success cannot be seen: it is then tapped once
-    stays_ready: bool = False
+    # A skill without a menu is tapped until its card is no longer ready. Set this for a skill that
+    # stays on until tapped again: it is then tapped until the card shows crossed swords
+    toggle: bool = False
 
     def __post_init__(self) -> None:
         if self.choose not in ("", "top", "bottom"):

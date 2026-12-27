@@ -42,13 +42,19 @@ class FakeAnalyzer(CardScreenAnalyzer):
         self.ready = set()
         self.double_skills = (False, False)
         self.cooldown_cards = set()
+        self.toggle_taps = {}       # slot: taps still needed to switch the skill on
         self.on_cooldown = set()
 
     def tapped(self, x, y):
         used = {(slot, card) for slot, card in self.ready
                 if (x, y) == self.grid_to_coords((slot, -1)) and card in self.cooldown_cards}
+        for slot in self.toggle_taps:
+            self.toggle_taps[slot] -= (x, y) == self.grid_to_coords((slot, -1))
         self.on_cooldown |= used
         self.ready -= used
+
+    def is_skill_on(self, pos_index):
+        return self.toggle_taps.get(pos_index, 1) <= 0
 
     def test_double_skill_avail(self, pos_index):
         return self.double_skills
@@ -74,7 +80,7 @@ class FarmTool(FakeTool):
 
 @pytest.fixture
 def play(load_image):
-    def play(profile, *screens, ready=(), double_skills=(False, False), cooldown=(), **overrides):
+    def play(profile, *screens, ready=(), double_skills=(False, False), cooldown=(), toggles=None, **overrides):
         profile = load_profile(profile) if isinstance(profile, str) else profile
         tool = FarmTool(load_image(BATTLE) * 0 if screen is None else load_image(screen) for screen in screens)
         analyzer = FakeAnalyzer()
@@ -83,6 +89,7 @@ def play(load_image):
         # Cards that go on cooldown when tapped; the others stay ready
         analyzer.cooldown_cards = set(map(analyzer.name_to_id, cooldown))
         tool.on_tap = analyzer.tapped
+        analyzer.toggle_taps = dict(toggles or {})
         farm = Farm(tool, replace(profile, **overrides), analyzer, sleep=lambda seconds: None)
         farm.run()
         return farm, tool
@@ -95,6 +102,17 @@ def test_profiles_only_use_known_templates_and_cards(name):
     templates = TemplateManifest(ASSET_DIR).entries.keys()
     assert {*profile.potions, *profile.level_names, *START_BUTTONS, *EMPTY_COLEADER_SLOTS, *POPUPS} <= templates
     assert {profile.coleader, *(skill.card for skill in profile.skills)} <= CardScreenAnalyzer.NAME_TO_ID.keys()
+
+
+@pytest.mark.parametrize("profile", [RAID, SLIFER])
+def test_claims_raid_rewards_when_there_are_too_many(play, profile):
+    _, tool = play(profile, *(f"tos/raid_rewards_{name}.png" for name in ("full", "list", "received", "empty")))
+    assert tool.clicks == [(280, 910), (752, 1368), (448, 1108), (89, 245)]
+
+
+def test_closes_the_message_after_a_spirit_potion(play):
+    _, tool = play(SLIFER, "tos/raid_spirit_recovered.png")
+    assert tool.clicks == [(468, 712)]
 
 
 def test_unknown_profile_and_setting(tmp_path):
@@ -173,19 +191,26 @@ def test_slifer_team_in_any_order(play, team):
         SLIFER,
         None, None,                 # the leader still clears waves by himself: no menu
         None, SKILL_MENU,           # now it opens
-        None,                       # 巨神兵, tapped once although he stays ready
+        None, None, None, None,     # 巨神兵, whose first tap is missed
         None, None,                 # 青眼白龍, and a look whether it worked
         *[None, SKILL_MENU] * 4,    # both 鋼多拉, twice
         ready=[(slot, card) for slot, card in enumerate(team) if card], cooldown=[BLUE_EYES],
+        toggles={team.index(OBELISK): 2},
     )
     assert tool.clicks == [
         tap(0), tap(0), *skill_1,
-        tap(team.index(OBELISK)),
+        tap(team.index(OBELISK)), tap(team.index(OBELISK)),
         tap(team.index(BLUE_EYES)),
         tap(first), *skill_1, tap(second), *skill_1,
         tap(first), *skill_2, tap(second), *skill_2,
     ]
     assert farm.next_skill == 0
+
+
+def test_skill_that_is_already_on_is_left_alone(play):
+    profile = Profile("test", "terry", skills=(Skill("terry", 1, toggle=True), Skill("terry", 2)))
+    _, tool = play(profile, None, None, None, ready=[(1, "terry"), (2, "terry")], cooldown=["terry"], toggles={1: 0})
+    assert tool.clicks == [(375, 695)]
 
 
 def test_waits_until_every_copy_of_a_card_is_seen(play):

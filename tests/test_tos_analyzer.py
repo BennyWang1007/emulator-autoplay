@@ -85,3 +85,28 @@ def test_simple_route(analyzer, start, end, grid_route):
 def test_grid_to_coords_returns_rune_centre(analyzer):
     assert analyzer.grid_to_coords((0, 0)) == (75, 845)
     assert analyzer.grid_to_coords((5, 4)) == (825, 1445)
+
+
+@pytest.mark.parametrize("filename, expected", [
+    ("raid_slifer_ready.png", []),
+    ("raid_slifer_toggle_on.png", [2]),
+    ("battle_terry_double_skills.png", [0, 5]),     # terry, as leader and co-leader
+    ("battle_terry_emilia.png", []),
+])
+def test_skill_on(analyzer, load_image, filename, expected):
+    analyzer.set_screen(load_image(f"tos/{filename}"))
+    assert [slot for slot in range(6) if analyzer.is_skill_on(slot)] == expected
+
+
+@pytest.mark.card_images
+def test_slifer_team_on_a_real_battle(analyzer, load_image):
+    team = ["闇遊戲&歐西里斯的天空龍", "海馬瀨人&青眼白龍", "海馬瀨人&歐貝利斯克的巨神兵", None,
+            "武藤遊戲&破壞龍鋼多拉", "武藤遊戲&破壞龍鋼多拉"]
+    try:
+        analyzer.load_cards({name for name in team if name})
+    except FileNotFoundError as error:
+        pytest.skip(str(error))
+    analyzer.set_screen(load_image("tos/raid_slifer_ready.png"))
+    for name in {name for name in team if name}:
+        matches = [analyzer.test_position_and_avail(slot, analyzer.name_to_id(name)) for slot in range(6)]
+        assert matches == [(card == name, card == name) for card in team]
