@@ -29,5 +29,6 @@ python -m pytest                                   # 離線測試，不需要模
 - 技能之間要空轉一次時，加一個只有 `move = [[0, 0], [0, 1]]` 的 `[[skills]]`
 - `coleader_filter = ["dark", "dragon"]`：清單上找不到戰友時，用這些屬性、種族篩選，再往下滑找
 - `leader`：進關前會核對隊長、技能要用的卡和戰友，不符就停止，不會進關
+- `[unlock]`：技能被敵人束縛（鎖鍊）時，一直點這張卡直到解開；鎖住時認不出卡片，所以一定要填 `slot`
 - 卡圖放在 `tos_assets/`、截圖放在 `screenshots/`；要改位置就複製 `config.example.toml` 為 `config.local.toml` 再修改
 - 舊腳本封存在 `archive/`，待辦事項見 [TODO.md](TODO.md)

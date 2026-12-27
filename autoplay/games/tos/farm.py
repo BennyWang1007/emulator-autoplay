@@ -45,8 +45,7 @@ class Farm:
         self.templates = load_templates(ASSET_DIR, tool.scale_factor)
         if analyzer is None:
             analyzer = CardScreenAnalyzer(tool.get_screen_size(), dont_load_templates=True)
-            analyzer.load_cards({name for name in (profile.leader, profile.coleader, *(skill.card for skill in profile.skills))
-                                 if name})
+            analyzer.load_cards({name for name in (profile.leader, profile.coleader, *(skill.card for skill in self._all_skills())) if name})
         self.analyzer = analyzer
 
         self.plays = 0
@@ -87,6 +86,8 @@ class Farm:
             rules.append(Rule("move runes", in_battle, self._move_runes))
         if profile.chrono_to_leader:
             rules.append(Rule("move chrono", in_battle, self._move_chrono, wait=1, when=lambda: not self.chrono_moved))
+        if profile.unlock:
+            rules.append(Rule("unlock skills", self._skills_locked, self._unlock_skills, wait=0))
         if profile.skills:
             rules.append(Rule("use skill", self._skill_ready, self._use_skill, wait=0))
         if profile.pause_when_stuck:
@@ -185,14 +186,9 @@ class Farm:
         self.tool.click_unscaled(*self.analyzer.grid_to_coords((slot, -1)))
         if skill.choose:
             self.sleep(1.5)
-            confirm = self._find_confirm_button()
-            # Any other window may offer to spend something, such as reviving with a magic stone
-            if confirm is None or not self.tool.find_template_from_screen(self.templates["skill_menu_info"]):
+            if not self._choose_in_menu(skill.choose):
                 self.logger.warning(f"No skill menu for {skill.card}, trying again")
                 return
-            self.tool.click_unscaled(MENU_CENTRE_X, confirm[1] - SKILL_BOX_ABOVE_CONFIRM[skill.choose])
-            self.sleep(0.5)
-            self.tool.click_unscaled(*confirm)
         if skill.taps:
             self.sleep(2)
             for x, y in skill.taps:
@@ -206,6 +202,34 @@ class Farm:
                 self.logger.warning(f"The skill of {skill.card} did not start, trying again")
                 return
         self._skill_done()
+
+    def _choose_in_menu(self, choose: str) -> bool:
+        """Pick a box of the skill menu and confirm it; False if no menu is open."""
+        confirm = self._find_confirm_button()
+        # Any other window may offer to spend something, such as reviving with a magic stone
+        if confirm is None or not self.tool.find_template_from_screen(self.templates["skill_menu_info"]):
+            return False
+        self.tool.click_unscaled(MENU_CENTRE_X, confirm[1] - SKILL_BOX_ABOVE_CONFIRM[choose])
+        self.sleep(0.5)
+        self.tool.click_unscaled(*confirm)
+        return True
+
+    def _all_skills(self) -> tuple[Skill, ...]:
+        return (*self.profile.skills, *((self.profile.unlock,) if self.profile.unlock else ()))
+
+    def _skills_locked(self) -> bool:
+        return (self.tool.find_template_from_screen(self.templates["health_bar_icon"])
+                and any(self.analyzer.is_skill_locked(slot) for slot in range(6)))
+
+    def _unlock_skills(self) -> None:
+        """Called again while any card is still locked, so a tap that did nothing is simply repeated."""
+        skill = self.profile.unlock
+        assert skill is not None and skill.slot is not None
+        self.tool.click_unscaled(*self.analyzer.grid_to_coords((skill.slot, -1)))
+        if skill.choose:
+            self.sleep(1.5)
+            self._choose_in_menu(skill.choose)
+        self.sleep(skill.wait)
 
     def _skill_done(self) -> None:
         self.next_skill = (self.next_skill + 1) % len(self.profile.skills)
@@ -297,7 +321,7 @@ class Farm:
         if profile.leader and not has_card(0, profile.leader):
             missing.append(f"leader {profile.leader}")
         copies: dict[str, int] = {}
-        for skill in profile.skills:
+        for skill in self._all_skills():
             if not skill.card:
                 continue
             if skill.slot is None:

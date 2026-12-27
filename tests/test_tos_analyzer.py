@@ -110,3 +110,45 @@ def test_slifer_team_on_a_real_battle(analyzer, load_image):
     for name in {name for name in team if name}:
         matches = [analyzer.test_position_and_avail(slot, analyzer.name_to_id(name)) for slot in range(6)]
         assert matches == [(card == name, card == name) for card in team]
+
+
+@pytest.mark.parametrize("filename, locked", [
+    ("raid_skills_locked.png", True),
+    ("raid_skills_locked_no_badge.jpg", True),
+    ("unlock_before.jpg", True),        # another level and team
+    ("unlock_after.jpg", False),
+    ("move_after.jpg", False),
+    ("raid_slifer_ready.png", False),
+    ("raid_slifer_toggle_on.png", False),
+    ("battle_terry_emilia.png", False),     # some cards are on cooldown
+    ("battle_terry_double_skills.png", False),
+])
+def test_skill_locked(analyzer, load_image, filename, locked):
+    analyzer.set_screen(load_image(f"tos/{filename}"))
+    assert [analyzer.is_skill_locked(slot) for slot in range(6)] == [locked] * 6
+
+
+@pytest.mark.card_images
+def test_unlock_card_is_recognised_once_the_chains_are_gone(analyzer, load_image):
+    keith = "盜賊基斯&左輪手槍龍"
+    try:
+        analyzer.load_cards([keith])
+    except FileNotFoundError as error:
+        pytest.skip(str(error))
+    for filename, found in (("unlock_before.jpg", False), ("move_after.jpg", True)):
+        analyzer.set_screen(load_image(f"tos/{filename}"))
+        slots = [slot for slot in range(6) if analyzer.test_position_and_avail(slot, analyzer.name_to_id(keith))[0]]
+        assert slots == ([3] if found else [])
+
+
+def test_move_swapped_the_runes_on_a_real_board(analyzer, load_image):
+    """Taken before and after a real drag from (0, 0) to (0, 1)."""
+    def rune(filename, position):
+        x, y = analyzer.grid_to_coords(position)
+        return load_image(f"tos/{filename}")[y - 10:y + 40, x - 40:x + 10].astype(float).mean(axis=(0, 1))
+
+    def difference(position_before, position_after):
+        return abs(rune("move_before.jpg", position_before) - rune("move_after.jpg", position_after)).max()
+
+    assert max(difference((0, 0), (0, 1)), difference((0, 1), (0, 0)), difference((0, 2), (0, 2))) < 15
+    assert min(difference((0, 0), (0, 0)), difference((0, 1), (0, 1))) > 50

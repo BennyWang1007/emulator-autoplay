@@ -49,6 +49,9 @@ class Profile:
     coleader_filter: tuple[str, ...] = ()
     # Used one after another, starting over after the last. Each waits until its card is ready.
     skills: tuple[Skill, ...] = ()
+    # Used while an enemy locks the skills (技能束縛), again and again until they are free. It needs a slot,
+    # because the card cannot be recognised behind the chains
+    unlock: Skill | None = None
     max_plays: int = 100
     max_potions: int = 20
     # Template names, most preferred first
@@ -68,6 +71,8 @@ class Profile:
     def __post_init__(self) -> None:
         if unknown := set(self.coleader_filter) - set(COLEADER_FILTERS):
             raise ValueError(f"unknown coleader_filter {', '.join(sorted(unknown))}")
+        if self.unlock and (not self.unlock.card or self.unlock.slot is None):
+            raise ValueError("unlock needs a card and a slot")
 
 
 def available_profiles() -> list[str]:
@@ -91,4 +96,6 @@ def load_profile(name: str, directory: Path = PROFILE_DIR) -> Profile:
     with path.open("rb") as f:
         data = tomllib.load(f)
     data["skills"] = [_build(Skill, skill, str(path)) for skill in data.get("skills", ())]
+    if "unlock" in data:
+        data["unlock"] = _build(Skill, data["unlock"], str(path))
     return _build(Profile, {"name": name, **data}, str(path))

@@ -5,6 +5,7 @@ from collections.abc import Callable, Iterable
 from typing import TypedDict
 
 import cv2
+import numpy as np
 from cv2.typing import MatLike
 
 from autoplay.config import config
@@ -62,6 +63,7 @@ class CardScreenAnalyzer:
         "海馬瀨人&歐貝利斯克的巨神兵": 11272,
         "海馬瀨人&青眼白龍": 11262,
         "武藤遊戲&破壞龍鋼多拉": 11265,
+        "盜賊基斯&左輪手槍龍": 11276,
     }
     # COLEADER_X = {
     #     (900, 1600): 32
@@ -328,6 +330,28 @@ class CardScreenAnalyzer:
         x: int = self.card_lefts[pos_index] + self.icon_size // 2
         corner: MatLike = self.screen[self.card_top:self.card_top + 80, x:x + self.icon_size // 2 + 5]
         return float(cv2.matchTemplate(corner, icon, cv2.TM_CCOEFF_NORMED).max()) >= self.MATCHING_THRESHOLD
+
+    # Left, top of skill_locked.png inside a card
+    LOCK_OFFSET: tuple[int, int] = (5, 47)
+    LOCK_THRESHOLD: float = 0.35        # locked cards score at least 0.48, others at most 0.2
+
+    def is_skill_locked(self, pos_index: int) -> bool:
+        """
+        Whether chains cover the card (技能束縛), so its skill cannot be used.
+
+        Only the pixels of the chains are compared, as the card shows in between. The badge in the
+        corner is no use: it takes turns with other icons.
+        """
+        chains = cv2.imread(str(ASSET_DIR / "skill_locked.png"), cv2.IMREAD_UNCHANGED)
+        assert chains is not None, "skill_locked.png not found"
+        height, width = chains.shape[:2]
+        x: int = self.card_lefts[pos_index] + self.LOCK_OFFSET[0]
+        y: int = self.card_top + self.LOCK_OFFSET[1]
+        is_chain = chains[:, :, 3] > 0
+        seen = self.screen[y:y + height, x:x + width][is_chain].mean(axis=1)
+        if seen.std() == 0:
+            return False
+        return float(np.corrcoef(seen, chains[:, :, :3][is_chain].mean(axis=1))[0, 1]) >= self.LOCK_THRESHOLD
 
     @classmethod
     def name_to_id(cls, name: str) -> int:

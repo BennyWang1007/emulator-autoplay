@@ -33,6 +33,8 @@ COLEADERS = "tos/coleader_list_unfiltered.png"
 COLEADERS_FILTERED = "tos/coleader_list_filtered.png"
 FILTER = "tos/coleader_filter.png"
 FILTER_ON = "tos/coleader_filter_dark_dragon.png"
+LOCKED = "tos/raid_skills_locked.png"
+LOCKED_NO_BADGE = "tos/raid_skills_locked_no_badge.jpg"
 BATTLE_END = "tos/battle_end.png"
 
 START = (740, 1480)
@@ -414,12 +416,13 @@ def test_looks_again_before_calling_the_team_wrong(play, monkeypatch):
 
 @pytest.fixture
 def real_farm(load_image):
-    def real_farm(profile, *screens):
+    def real_farm(profile, *screens, **overrides):
         tool = FarmTool(map(load_image, screens))
-        profile = load_profile(profile)
+        profile = replace(load_profile(profile), **overrides)
         analyzer = CardScreenAnalyzer((900, 1600), dont_load_templates=True)
         try:
-            analyzer.load_cards({name for name in (profile.leader, profile.coleader, *(s.card for s in profile.skills)) if name})
+            analyzer.load_cards({name for name in (profile.leader, profile.coleader, *(s.card for s in profile.skills),
+                                          profile.unlock.card if profile.unlock else "") if name})
         except FileNotFoundError as error:
             pytest.skip(str(error))
         return Farm(tool, profile, analyzer, sleep=lambda seconds: None), tool
@@ -428,8 +431,10 @@ def real_farm(load_image):
 
 @pytest.mark.card_images
 @pytest.mark.parametrize("profile, screen, missing", [
-    (SLIFER, PREPARE_SLIFER, []),
-    (SLIFER, PREPARE_WRONG_TEAM, [f"leader {SLIFER_CARD}", f"{SLIFER_CARD} (0 of 1)", f"{OBELISK} (0 of 1)",
+    (SLIFER, "tos/raid_prepare_slifer_keith.png", []),
+    (SLIFER, PREPARE_SLIFER, ["盜賊基斯&左輪手槍龍 at position 3"]),        # taken before he joined the team
+    (SLIFER, PREPARE_WRONG_TEAM, [f"leader {SLIFER_CARD}", "盜賊基斯&左輪手槍龍 at position 3",
+                                  f"{SLIFER_CARD} (0 of 1)", f"{OBELISK} (0 of 1)",
                                   f"{BLUE_EYES} (0 of 1)", f"{GANDORA} (0 of 1)"]),
     (MORIARTY, PREPARE, []),
     (TERRY, NO_COLEADER, []),
@@ -446,8 +451,44 @@ def test_team_on_real_screens(real_farm, load_image, profile, screen, missing):
 
 @pytest.mark.card_images
 def test_finds_the_slifer_coleader_with_the_filter(real_farm):
-    farm, tool = real_farm(SLIFER, PREPARE_SLIFER, COLEADERS, FILTER, COLEADERS_FILTERED)
+    farm, tool = real_farm(SLIFER, PREPARE_SLIFER, COLEADERS, FILTER, COLEADERS_FILTERED, unlock=None)
     farm.run()
     near(tool.clicks[:-1], [(804, 440), OPEN_FILTER, *SET_FILTER])
     x, y = tool.clicks[-1]
     assert x == 101 and 140 < y < 1430
+
+
+# ---- Skills locked by an enemy ----
+KEITH = "盜賊基斯&左輪手槍龍"
+KEITH_TAP = (525, 695)
+
+
+@pytest.mark.parametrize("choose, menu, taps", [
+    ("", (), [KEITH_TAP]),                      # how he works; one tap was enough on 2026-12-27
+    ("top", (SKILL_MENU,), [KEITH_TAP, (450, 606), (280, 1196)]),
+    ("top", (NO_STAMINA,), [KEITH_TAP]),        # not a skill menu: never confirm it
+])
+def test_taps_the_unlock_card_until_the_skills_are_free(play, choose, menu, taps):
+    profile = Profile("test", "terry", skills=(Skill("terry", slot=0),), unlock=Skill(KEITH, slot=3, choose=choose))
+    farm, tool = play(profile, LOCKED, *menu, LOCKED_NO_BADGE, *menu, BATTLE, BATTLE, BATTLE,
+                      ready=[(0, "terry")], cooldown=["terry"])
+    assert tool.clicks == [*taps, *taps, (75, 695)]     # then goes on with the first skill
+
+
+def test_locked_skills_are_left_alone_without_an_unlock_card(play):
+    _, tool = play(Profile("test", "terry", skills=(Skill("terry", slot=0),)), LOCKED, LOCKED)
+    assert tool.clicks == []
+
+
+def test_unlock_card_must_be_in_the_team(play):
+    profile = Profile("test", "terry", unlock=Skill(KEITH, slot=3))
+    _, tool = play(profile, *[PREPARE] * 5, missing=[KEITH])
+    assert tool.clicks == []
+    assert len(tool.screens) == 2
+
+
+def test_unlock_needs_a_slot(tmp_path):
+    with pytest.raises(ValueError, match="unlock needs a card and a slot"):
+        Profile("test", "terry", unlock=Skill(KEITH))
+    (tmp_path / "locked.toml").write_text(f'coleader = "terry"\n[unlock]\ncard = "{KEITH}"\nslot = 3', encoding="utf-8")
+    assert load_profile("locked", tmp_path).unlock == Skill(KEITH, slot=3)
