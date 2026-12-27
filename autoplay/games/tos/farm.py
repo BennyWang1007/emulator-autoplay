@@ -15,7 +15,8 @@ START_BUTTONS = ("confirm_to_battle", "confirm_to_battle_high", "confirm_to_batt
 EMPTY_COLEADER_SLOTS = ("is_empty_coleader1", "is_empty_coleader2", "is_empty_coleader3", "is_empty_coleader_new")
 POPUPS = ("stamina_recovered", "spirit_recovered", "level_up", "first_level_clear", "skill_lv_up")
 
-# The first login of a day shows these, some of them only sometimes: windows to confirm, and pages with an X to close
+# The first login of a day shows these, some of them only sometimes: windows to confirm, and pages with an X to close.
+# They also appear after a battle that was continued because the game was closed in the middle of it, won or lost.
 LOGIN_WINDOWS = ("login_new_information", "login_reward", "login_sign_in_reward")
 LOGIN_PAGES = {
     "login_event_notice": (828, 47),
@@ -23,6 +24,8 @@ LOGIN_PAGES = {
     "login_monthly_pack": (840, 56),        # never its other button, which spends magic stones
     "login_bonus_stage": (866, 522),
 }
+
+CASTLE = (106, 690)         # opens the ruins, where the raids are
 
 MENU_CENTRE_X = 450
 BACK_BUTTON = (89, 245)
@@ -134,7 +137,13 @@ class Farm:
             Rule("play again", self._find("play_again"), self._leave_battle, wait=1),
         ]
         if profile.level_names:
-            rules.append(Rule("back to menu", self._find("back_to_menu"), self._leave_battle))
+            rules += [
+                Rule("back to menu", self._find("back_to_menu"), self._leave_battle),
+                # From the main screen, where the game starts, to the raids
+                Rule("go to ruins", self._find("route_castle"), lambda: self.tool.click_unscaled(*CASTLE), wait=2),
+                Rule("go to events", self._find("route_events_tab"), wait=2),
+                Rule("go to raids", self._find("route_raid"), wait=2),
+            ]
         return rules
 
     def _general_rules(self) -> list[Rule]:

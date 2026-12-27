@@ -113,7 +113,7 @@ search = "column"
 position = [240, 950]
 search = "column"
 
-# ---- The first login of a day ----
+# ---- The first login of a day, or the end of a battle that was continued after closing the game ----
 # Windows with a confirm button; their height depends on the text
 [templates.login_new_information]
 position = [364, 752]
@@ -143,6 +143,20 @@ position = [380, 50]
 
 [templates.login_bonus_stage]
 position = [344, 444]
+
+# ---- From the main screen to the raids ----
+# The dome of the castle; an airship, a halo and lights move over the rest of it
+[templates.route_castle]
+position = [62, 542]
+
+# The tab while it is not selected
+[templates.route_events_tab]
+position = [278, 404]
+
+# The order of the events changes
+[templates.route_raid]
+position = [378, 592]
+search = "column"
 
 [templates.raid_bag_full]
 position = [350, 384]

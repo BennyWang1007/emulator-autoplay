@@ -51,6 +51,8 @@ RULES = {
     "raid_log_waiting": [(100, 450, 800, 508), (100, 545, 800, 895)],
     # How many days the player has logged in
     "login_days": [(320, 758, 396, 804)],
+    # When levels open. Not private, but the check for dates cannot tell
+    "opening_dates": [(225, 1070, 570, 1120), (225, 1246, 570, 1296), (225, 1420, 330, 1470)],
     # How full the bag is
     "bag": [(330, 645, 570, 715)],
     # Not enough stamina: this window reaches the top, and shows how many stones and potions are left
@@ -104,6 +106,10 @@ IMAGES = {
     "connection_lost.png": ["profile"],
     "download_failed.png": ["profile"],
     "unfinished_battle.png": [],
+    # From the main screen to the raids
+    "route_home.png": ["profile", "stamina"],
+    "route_ruins.png": ["profile", "stamina", "opening_dates"],
+    "route_events.png": ["profile", "stamina"],
     # The first login of a day
     "login_new_information.png": ["profile"],
     "login_event_notice.png": [],

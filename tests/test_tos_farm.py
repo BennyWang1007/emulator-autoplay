@@ -565,6 +565,32 @@ def test_other_screens_have_no_unfinished_battle(load_image):
     assert found == ["unfinished_battle.png"]
 
 
+@pytest.mark.parametrize("profile", [RAID, MORIARTY, SLIFER])
+def test_goes_from_the_main_screen_to_the_raids(play, profile):
+    _, tool = play(profile, *(f"tos/route_{name}.png" for name in ("home", "ruins", "events")))
+    near(tool.clicks, [(106, 690), (342, 425), (441, 614)])
+
+
+def test_finds_the_raids_when_they_are_second_on_the_list(load_image):
+    screen = load_image("tos/route_events.png").copy()
+    first, second = screen[500:800].copy(), screen[824:1124].copy()
+    screen[500:800], screen[824:1124] = second, first
+    tool = FarmTool([screen])
+    Farm(tool, load_profile(SLIFER), FakeAnalyzer(), sleep=lambda seconds: None).run()
+    near(tool.clicks, [(441, 614 + 324)])
+
+
+def test_route_rules_only_match_their_own_screen(load_image):
+    tool = FarmTool()
+    farm = Farm(tool, load_profile(SLIFER), FakeAnalyzer())
+    own = {"route_home": ["route_castle"], "route_ruins": ["route_events_tab"], "route_events": ["route_raid"]}
+    for path in sorted((FIXTURES / "tos").iterdir()):
+        tool.set_screen(load_image(f"tos/{path.name}"))
+        found = [name for name in ("route_castle", "route_events_tab", "route_raid")
+                 if tool.find_template_from_screen(farm.templates[name])]
+        assert found == own.get(path.stem, []), path.name
+
+
 # In the order of the game. The X of the monthly pack does nothing while the sign-in reward is about to appear
 LOGIN = [
     ("new_information", (451, 888)),        # not always shown
