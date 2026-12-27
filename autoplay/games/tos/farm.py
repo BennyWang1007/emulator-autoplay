@@ -27,6 +27,7 @@ COLEADER_LIST_BACK = (89, 70)
 COLEADER_PAGE = (450, 1350, 450, 300)
 COLEADER_PAGES = 2          # how many pages to scroll down before giving up on the list
 COLEADER_SEARCHES = 3       # how many times to open the list before giving up
+WRONG_TEAM_SCREENS = 3      # look again in case the screen was still moving
 
 
 class Farm:
@@ -44,7 +45,8 @@ class Farm:
         self.templates = load_templates(ASSET_DIR, tool.scale_factor)
         if analyzer is None:
             analyzer = CardScreenAnalyzer(tool.get_screen_size(), dont_load_templates=True)
-            analyzer.load_cards({profile.coleader, *(skill.card for skill in profile.skills if skill.card)})
+            analyzer.load_cards({name for name in (profile.leader, profile.coleader, *(skill.card for skill in profile.skills))
+                                 if name})
         self.analyzer = analyzer
 
         self.plays = 0
@@ -63,6 +65,7 @@ class Farm:
         self.chrono_moved = False
         self.stuck_screens = 0
         self.coleader_searches = 0
+        self.wrong_team_screens = 0
         self._new_coleader_search()
 
     def _new_coleader_search(self) -> None:
@@ -99,6 +102,7 @@ class Farm:
             ]
         rules += [
             Rule("confirm co-leader", self._find("confirm_coleader"), wait=1.5),
+            Rule("wrong team", self._wrong_team, self._stop_wrong_team, wait=1),
             Rule("empty co-leader", self._find(*EMPTY_COLEADER_SLOTS), self._open_coleader_list, wait=1.5),
             # Before choosing a co-leader: this screen also shows the leader, who may be the same card
             Rule("start battle", self._find(*START_BUTTONS), self._start_battle, wait=profile.battle_start_wait),
@@ -285,6 +289,43 @@ class Farm:
         if self.tool.find_template_from_screen(self.templates["filter_close"]):
             self.tool.click_found()
             self.coleaders_filtered = True
+
+    def _missing_from_team(self) -> list[str]:
+        """What the team on the screen before a battle lacks. A co-leader that is not chosen yet is fine."""
+        profile, has_card = self.profile, self.analyzer.is_card_in_prepared_team
+        missing = []
+        if profile.leader and not has_card(0, profile.leader):
+            missing.append(f"leader {profile.leader}")
+        copies: dict[str, int] = {}
+        for skill in profile.skills:
+            if not skill.card:
+                continue
+            if skill.slot is None:
+                copies[skill.card] = max(copies.get(skill.card, 0), skill.copy)
+            elif skill.slot != 5 and not has_card(skill.slot, skill.card):
+                missing.append(f"{skill.card} at position {skill.slot}")
+        for card, needed in copies.items():
+            needed -= card == profile.coleader
+            found = sum(has_card(slot, card) for slot in range(5))
+            if found < needed:
+                missing.append(f"{card} ({found} of {needed})")
+        if not self.tool.find_template_from_screen(self._find(*EMPTY_COLEADER_SLOTS)) and not has_card(5, profile.coleader):
+            missing.append(f"co-leader {profile.coleader}")
+        return list(dict.fromkeys(missing))
+
+    def _wrong_team(self) -> bool:
+        if not self.tool.find_template_from_screen(self._find(*EMPTY_COLEADER_SLOTS, *START_BUTTONS)):
+            return False
+        if self._missing_from_team():
+            return True
+        self.wrong_team_screens = 0
+        return False
+
+    def _stop_wrong_team(self) -> None:
+        self.wrong_team_screens += 1
+        if self.wrong_team_screens >= WRONG_TEAM_SCREENS:
+            self.logger.error(f"Wrong team, missing: {', '.join(self._missing_from_team())}")
+            self.runner.stop("wrong team")
 
     def _use_potion(self) -> None:
         if self.potions_used >= self.profile.max_potions:

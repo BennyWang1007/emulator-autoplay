@@ -43,6 +43,8 @@ class Skill:
 class Profile:
     name: str
     coleader: str       # a name in CardScreenAnalyzer.NAME_TO_ID
+    # Checked before a battle, together with the cards of the skills; leave out if any leader will do
+    leader: str = ""
     # Attribute and race to filter the list by when the co-leader is not on it, see COLEADER_FILTERS
     coleader_filter: tuple[str, ...] = ()
     # Used one after another, starting over after the last. Each waits until its card is ready.

@@ -26,5 +26,6 @@ python -m pytest                                   # 離線測試，不需要模
 - 不填 `slot` 會自動找隊員位置；同一張卡有多張時用 `copy` 指定由左數來第幾張
 - 技能之間要空轉一次時，加一個只有 `move = [[0, 0], [0, 1]]` 的 `[[skills]]`
 - `coleader_filter = ["dark", "dragon"]`：清單上找不到戰友時，用這些屬性、種族篩選，再往下滑找
+- `leader`：進關前會核對隊長、技能要用的卡和戰友，不符就停止，不會進關
 - 卡圖放在 `tos_assets/`、截圖放在 `screenshots/`；要改位置就複製 `config.example.toml` 為 `config.local.toml` 再修改
 - 尚未搬移的遊戲腳本仍在根目錄，待辦事項見 [TODO.md](TODO.md)

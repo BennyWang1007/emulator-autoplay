@@ -1,4 +1,5 @@
 # Raid that plays the opening, then pauses for you to move the runes yourself (F8 to continue).
+leader = "莫里亞蒂"
 coleader = "第七王子‧ 洛伊德"
 potions = ["spirit_potion"]
 level_names = ["raid_long", "joint_operation_level_name_outer"]

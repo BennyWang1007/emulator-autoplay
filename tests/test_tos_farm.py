@@ -28,6 +28,7 @@ RAID_HOME = "tos/raid_home.png"
 RAID_CREATE = "tos/raid_create.png"
 RAID_CREATE_OLDER_EVENT = "tos/raid_create_older_event.png"
 PREPARE_SLIFER = "tos/raid_prepare_slifer.png"
+PREPARE_WRONG_TEAM = "tos/raid_prepare_wrong_team.png"
 COLEADERS = "tos/coleader_list_unfiltered.png"
 COLEADERS_FILTERED = "tos/coleader_list_filtered.png"
 FILTER = "tos/coleader_filter.png"
@@ -49,6 +50,7 @@ class FakeAnalyzer(CardScreenAnalyzer):
         self.cooldown_cards = set()
         self.toggle_taps = {}       # slot: taps still needed to switch the skill on
         self.on_cooldown = set()
+        self.missing = set()        # cards that are not in the team before a battle
 
     def tapped(self, x, y):
         used = {(slot, card) for slot, card in self.ready
@@ -67,6 +69,9 @@ class FakeAnalyzer(CardScreenAnalyzer):
     def test_position_and_avail(self, pos_index, card_id):
         ready = (pos_index, card_id) in self.ready
         return ready or (pos_index, card_id) in self.on_cooldown, ready
+
+    def is_card_in_prepared_team(self, pos_index, name):
+        return name not in self.missing
 
     def test_choose_coleader(self, name):
         return False, (0, 0)
@@ -88,7 +93,7 @@ class FarmTool(FakeTool):
 
 @pytest.fixture
 def play(load_image):
-    def play(profile, *screens, ready=(), double_skills=(False, False), cooldown=(), toggles=None, **overrides):
+    def play(profile, *screens, ready=(), double_skills=(False, False), cooldown=(), toggles=None, missing=(), **overrides):
         profile = load_profile(profile) if isinstance(profile, str) else profile
         tool = FarmTool(load_image(BATTLE) * 0 if screen is None else load_image(screen) for screen in screens)
         analyzer = FakeAnalyzer()
@@ -97,6 +102,7 @@ def play(load_image):
         # Cards that go on cooldown when tapped; the others stay ready
         analyzer.cooldown_cards = set(map(analyzer.name_to_id, cooldown))
         tool.on_tap = analyzer.tapped
+        analyzer.missing = set(missing)
         analyzer.toggle_taps = dict(toggles or {})
         farm = Farm(tool, replace(profile, **overrides), analyzer, sleep=lambda seconds: None)
         farm.run()
@@ -109,6 +115,7 @@ def test_profiles_only_use_known_templates_and_cards(name):
     profile = load_profile(name)
     templates = TemplateManifest(ASSET_DIR).entries.keys()
     assert {*(f"filter_{name}" for name in COLEADER_FILTERS), *profile.potions, *profile.level_names, *START_BUTTONS, *EMPTY_COLEADER_SLOTS, *POPUPS} <= templates
+    assert not profile.leader or profile.leader in CardScreenAnalyzer.NAME_TO_ID
     assert {profile.coleader, *(skill.card for skill in profile.skills if skill.card)} <= CardScreenAnalyzer.NAME_TO_ID.keys()
 
 
@@ -389,6 +396,22 @@ def test_unknown_filter():
         Profile("test", "terry", coleader_filter=("wind",))
 
 
+# ---- The team before a battle ----
+@pytest.mark.parametrize("screen", [PREPARE_SLIFER, PREPARE])
+@pytest.mark.parametrize("missing", [SLIFER_CARD, OBELISK, BLUE_EYES, GANDORA])
+def test_never_starts_with_the_wrong_team(play, screen, missing):
+    farm, tool = play(SLIFER, *[screen] * 5, missing=[missing])
+    assert tool.clicks == []
+    assert len(tool.screens) == 2
+
+
+def test_looks_again_before_calling_the_team_wrong(play, monkeypatch):
+    looks = iter([False, False])
+    monkeypatch.setattr(FakeAnalyzer, "is_card_in_prepared_team", lambda *args: next(looks, True))
+    _, tool = play(TERRY, *[PREPARE] * 3)
+    assert START in tool.clicks
+
+
 @pytest.fixture
 def real_farm(load_image):
     def real_farm(profile, *screens):
@@ -396,11 +419,29 @@ def real_farm(load_image):
         profile = load_profile(profile)
         analyzer = CardScreenAnalyzer((900, 1600), dont_load_templates=True)
         try:
-            analyzer.load_cards({name for name in (profile.coleader, *(s.card for s in profile.skills)) if name})
+            analyzer.load_cards({name for name in (profile.leader, profile.coleader, *(s.card for s in profile.skills)) if name})
         except FileNotFoundError as error:
             pytest.skip(str(error))
         return Farm(tool, profile, analyzer, sleep=lambda seconds: None), tool
     return real_farm
+
+
+@pytest.mark.card_images
+@pytest.mark.parametrize("profile, screen, missing", [
+    (SLIFER, PREPARE_SLIFER, []),
+    (SLIFER, PREPARE_WRONG_TEAM, [f"leader {SLIFER_CARD}", f"{SLIFER_CARD} (0 of 1)", f"{OBELISK} (0 of 1)",
+                                  f"{BLUE_EYES} (0 of 1)", f"{GANDORA} (0 of 1)"]),
+    (MORIARTY, PREPARE, []),
+    (TERRY, NO_COLEADER, []),
+    (TERRY, NO_COLEADER_OLD_UI, []),
+    (TERRY, PREPARE_NEW_UI, []),
+    (TERRY, PREPARE, ["terry at position 0", "co-leader terry"]),
+])
+def test_team_on_real_screens(real_farm, load_image, profile, screen, missing):
+    farm, tool = real_farm(profile)
+    tool.set_screen(load_image(screen))
+    farm.analyzer.set_screen(tool.original_screen)
+    assert farm._missing_from_team() == missing
 
 
 @pytest.mark.card_images

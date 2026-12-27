@@ -1,6 +1,7 @@
 # Raid (長征). The leader clears waves by himself; while he does, taps do nothing. Once he gets stuck
 # his skill menu opens. The first seven skills usually finish the level; the rest are for when they do not.
 # The team may be in any order, with two 鋼多拉 including the co-leader.
+leader = "闇遊戲&歐西里斯的天空龍"
 coleader = "武藤遊戲&破壞龍鋼多拉"
 coleader_filter = ["dark", "dragon"]
 potions = ["spirit_potion"]

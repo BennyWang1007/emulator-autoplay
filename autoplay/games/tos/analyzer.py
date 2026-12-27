@@ -348,6 +348,22 @@ class CardScreenAnalyzer:
             return True, (pos[0] + x1, pos[1])
         return False, (0, 0)
 
+    # The team on the screen before a battle: left edge and size of each card, the co-leader last.
+    # How far down the team is depends on the level and the game version
+    PREPARE_CARDS: list[tuple[int, int]] = [(27, 140), (185, 125), (320, 125), (455, 125), (590, 125), (735, 140)]
+    PREPARE_TEAM_Y: tuple[int, int] = (350, 570)
+
+    def is_card_in_prepared_team(self, pos_index: int, name: str) -> bool:
+        """Whether the card is at this position on the screen before a battle."""
+        left, size = self.PREPARE_CARDS[pos_index]
+        scale = size / self.icon_size
+        template = self.template_safezone_cache[self.name_to_id(name)]
+        template = cv2.resize(template, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+        x = left + round(self.safezone_dx * scale)
+        top, bottom = self.PREPARE_TEAM_Y
+        area = self.screen[top:bottom, x - 5:x + template.shape[1] + 5]
+        return float(cv2.matchTemplate(area, template, cv2.TM_CCOEFF_NORMED).max()) >= self.MATCHING_THRESHOLD
+
     CHRONO_DIR: str = str(ASSET_DIR)
 
     def test_chrono_icon(self) -> tuple[bool, POINT_TYPE]:
