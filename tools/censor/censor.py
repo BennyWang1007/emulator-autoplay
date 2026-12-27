@@ -98,6 +98,9 @@ IMAGES = {
     "raid_create_older_event.png": ["profile", "stamina"],
     "raid_rewards_empty.png": ["profile", "stamina"],
     "raid_rewards_list.png": ["profile", "stamina", "raid_rewards"],
+    # Windows that may appear at any time
+    "connection_lost.png": ["profile"],
+    "download_failed.png": ["profile"],
     # Raids, with a window in front of a blurred screen
     "raid_bag_full.png": ["profile", "bag"],
     "raid_rewards_full.png": ["profile"],

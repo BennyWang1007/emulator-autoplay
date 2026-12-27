@@ -537,3 +537,20 @@ def test_pauses_when_the_bag_is_full(play, monkeypatch):
     assert shown == [1]
     assert tool.clicks == []        # its confirm button leads to the shop
     assert len(tool.screens) == 1
+
+
+# ---- General rules ----
+@pytest.mark.parametrize("profile", available_profiles())
+@pytest.mark.parametrize("screen, y", [("tos/connection_lost.png", 860), ("tos/download_failed.png", 889)])
+def test_every_profile_retries_a_lost_connection_without_a_limit(play, profile, screen, y):
+    _, tool = play(profile, *[screen] * 12)
+    near(tool.clicks, [(451, y)] * 12)
+
+
+@pytest.mark.parametrize("screen", [BATTLE, PREPARE, RAID_HOME, UNFINISHED_READY, UNFINISHED_WAITING, NO_STAMINA,
+                                    "tos/raid_bag_full.png", "tos/raid_rewards_full.png", SKILL_MENU])
+def test_other_screens_do_not_need_a_retry(load_image, screen):
+    tool = FarmTool()
+    farm = Farm(tool, load_profile(SLIFER), FakeAnalyzer())
+    tool.set_screen(load_image(screen))
+    assert not tool.find_template_from_screen(farm.templates["connection_retry"])

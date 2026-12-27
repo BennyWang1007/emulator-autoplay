@@ -103,6 +103,11 @@ search = "column"
 position = [384, 856]
 search = { pad = 60 }
 
+# "Cannot connect to the server"; its only button is to try again
+[templates.connection_retry]
+position = [410, 838]
+search = "column"
+
 [templates.raid_bag_full]
 position = [350, 384]
 search = "column"

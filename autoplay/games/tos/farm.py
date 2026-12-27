@@ -87,7 +87,7 @@ class Farm:
         """In order of priority: only the first rule that matches a screenshot is used."""
         profile = self.profile
         in_battle = self._find("health_bar_icon")
-        rules = []
+        rules = self._general_rules()
         if profile.rune_move:
             rules.append(Rule("move runes", in_battle, self._move_runes))
         if profile.chrono_to_leader:
@@ -122,12 +122,19 @@ class Farm:
                  when=lambda: bool(profile.coleader_filter)),
             Rule("search co-leader", self._find("coleader_filter_button"), self._search_coleader, wait=2),
             Rule("use potion", self._find(*profile.potions), self._use_potion),
-            Rule("close popup", self._find(*POPUPS)),
             Rule("play again", self._find("play_again"), self._leave_battle, wait=1),
         ]
         if profile.level_names:
             rules.append(Rule("back to menu", self._find("back_to_menu"), self._leave_battle))
         return rules
+
+    def _general_rules(self) -> list[Rule]:
+        """Windows that may appear at any time, whatever the profile. They cover the rest, so they come first."""
+        return [
+            # The server may need many tries, so there is no limit
+            Rule("retry connection", self._find("connection_retry"), wait=3),
+            Rule("close popup", self._find(*POPUPS)),
+        ]
 
     def _find(self, *names: str) -> list:
         return [self.templates[name] for name in names]
