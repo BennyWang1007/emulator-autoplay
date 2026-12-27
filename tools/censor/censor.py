@@ -49,6 +49,8 @@ RULES = {
                     + [(228, 1408, 365, 1450)],     # the next name, cut off by the menu
     "raid_log_ready": [(100, 495, 800, 550), (100, 590, 800, 935)],
     "raid_log_waiting": [(100, 450, 800, 508), (100, 545, 800, 895)],
+    # How many days the player has logged in
+    "login_days": [(320, 758, 396, 804)],
     # How full the bag is
     "bag": [(330, 645, 570, 715)],
     # Not enough stamina: this window reaches the top, and shows how many stones and potions are left
@@ -102,6 +104,14 @@ IMAGES = {
     "connection_lost.png": ["profile"],
     "download_failed.png": ["profile"],
     "unfinished_battle.png": [],
+    # The first login of a day
+    "login_new_information.png": ["profile"],
+    "login_event_notice.png": [],
+    "login_event_list.png": [],
+    "login_reward.png": ["login_days"],
+    "login_monthly_pack.png": [],
+    "login_sign_in_reward.png": [],
+    "login_bonus_stage.png": ["profile", "stamina"],
     # Raids, with a window in front of a blurred screen
     "raid_bag_full.png": ["profile", "bag"],
     "raid_rewards_full.png": ["profile"],

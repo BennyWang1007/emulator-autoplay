@@ -15,6 +15,15 @@ START_BUTTONS = ("confirm_to_battle", "confirm_to_battle_high", "confirm_to_batt
 EMPTY_COLEADER_SLOTS = ("is_empty_coleader1", "is_empty_coleader2", "is_empty_coleader3", "is_empty_coleader_new")
 POPUPS = ("stamina_recovered", "spirit_recovered", "level_up", "first_level_clear", "skill_lv_up")
 
+# The first login of a day shows these, some of them only sometimes: windows to confirm, and pages with an X to close
+LOGIN_WINDOWS = ("login_new_information", "login_reward", "login_sign_in_reward")
+LOGIN_PAGES = {
+    "login_event_notice": (828, 47),
+    "login_event_list": (828, 66),
+    "login_monthly_pack": (840, 56),        # never its other button, which spends magic stones
+    "login_bonus_stage": (866, 522),
+}
+
 MENU_CENTRE_X = 450
 BACK_BUTTON = (89, 245)
 RAID_WINDOW_BACK_X = 616
@@ -136,7 +145,23 @@ class Farm:
             # Shown when the game starts again in the middle of a battle
             Rule("continue unfinished battle", self._find("unfinished_battle_continue"), wait=3),
             Rule("close popup", self._find(*POPUPS)),
+            *self._login_rules(),
         ]
+
+    def _login_rules(self) -> list[Rule]:
+        """The first login of a day. Each window has its own rule, so it does not matter which ones appear."""
+        def close(position: tuple[int, int]) -> Callable[[], None]:
+            return lambda: self.tool.click_unscaled(*position)
+
+        return [
+            *(Rule(name, self._login_window(name), self.tool.click_found, wait=2) for name in LOGIN_WINDOWS),
+            *(Rule(name, self._find(name), close(position), wait=2) for name, position in LOGIN_PAGES.items()),
+        ]
+
+    def _login_window(self, name: str) -> Callable[[], bool]:
+        """Whether the window is shown; its confirm button is then the last thing that was found."""
+        return lambda: (self.tool.find_template_from_screen(self.templates[name])
+                        and self.tool.find_template_from_screen(self.templates["login_confirm"]))
 
     def _find(self, *names: str) -> list:
         return [self.templates[name] for name in names]

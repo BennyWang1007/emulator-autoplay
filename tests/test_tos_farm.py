@@ -6,7 +6,7 @@ import pytest
 from autoplay.core.templates import TemplateManifest
 from autoplay.games.tos import ASSET_DIR
 from autoplay.games.tos.analyzer import CardScreenAnalyzer
-from autoplay.games.tos.farm import EMPTY_COLEADER_SLOTS, POPUPS, START_BUTTONS, Farm
+from autoplay.games.tos.farm import EMPTY_COLEADER_SLOTS, LOGIN_PAGES, LOGIN_WINDOWS, POPUPS, START_BUTTONS, Farm
 from autoplay.games.tos.profile import COLEADER_FILTERS, Profile, Skill, available_profiles, load_profile
 from conftest import FIXTURES
 from test_runner import FakeTool
@@ -563,6 +563,35 @@ def test_other_screens_have_no_unfinished_battle(load_image):
         if tool.find_template_from_screen(farm.templates["unfinished_battle_continue"]):
             found.append(path.name)
     assert found == ["unfinished_battle.png"]
+
+
+# In the order of the game. The X of the monthly pack does nothing while the sign-in reward is about to appear
+LOGIN = [
+    ("new_information", (451, 888)),        # not always shown
+    ("event_notice", (828, 47)),
+    ("event_list", (828, 66)),
+    ("reward", (451, 1138)),
+    ("monthly_pack", (840, 56)),
+    ("sign_in_reward", (451, 968)),
+    ("monthly_pack", (840, 56)),
+    ("bonus_stage", (866, 522)),            # not always shown
+]
+
+
+@pytest.mark.parametrize("profile", available_profiles())
+@pytest.mark.parametrize("steps", [LOGIN, LOGIN[1:-1]], ids=["all", "without optional"])
+def test_every_profile_gets_through_the_first_login_of_a_day(play, profile, steps):
+    _, tool = play(profile, *(f"tos/login_{name}.png" for name, _ in steps))
+    near(tool.clicks, [position for _, position in steps])
+
+
+def test_login_rules_only_match_login_screens(load_image):
+    tool = FarmTool()
+    farm = Farm(tool, load_profile(SLIFER), FakeAnalyzer())
+    for path in sorted((FIXTURES / "tos").iterdir()):
+        tool.set_screen(load_image(f"tos/{path.name}"))
+        found = [name for name in (*LOGIN_WINDOWS, *LOGIN_PAGES) if tool.find_template_from_screen(farm.templates[name])]
+        assert found == ([path.stem] if path.stem.startswith("login_") else []), path.name
 
 
 @pytest.mark.parametrize("screen", [BATTLE, PREPARE, RAID_HOME, UNFINISHED_READY, UNFINISHED_WAITING, NO_STAMINA,

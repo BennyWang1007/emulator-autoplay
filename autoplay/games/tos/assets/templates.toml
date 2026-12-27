@@ -113,6 +113,37 @@ search = "column"
 position = [240, 950]
 search = "column"
 
+# ---- The first login of a day ----
+# Windows with a confirm button; their height depends on the text
+[templates.login_new_information]
+position = [364, 752]
+search = "column"
+
+[templates.login_reward]
+position = [136, 762]
+search = "column"
+
+[templates.login_sign_in_reward]
+position = [384, 556]
+search = "column"
+
+[templates.login_confirm]
+position = [410, 866]
+search = "column"
+
+# Pages that are closed with an X in a corner. This one is the X itself, since the notice is always another
+[templates.login_event_notice]
+position = [792, 10]
+
+[templates.login_event_list]
+position = [712, 126]
+
+[templates.login_monthly_pack]
+position = [380, 50]
+
+[templates.login_bonus_stage]
+position = [344, 444]
+
 [templates.raid_bag_full]
 position = [350, 384]
 search = "column"
