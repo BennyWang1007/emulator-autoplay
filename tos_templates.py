@@ -1,12 +1,9 @@
-"""Tower of Saviors templates; they are described in tos_material/templates.toml."""
-import os
-
+"""Old import location, kept until the old scripts are archived."""
 from autoplay.core import templates
-from script_kit import ScriptTool, Template
-
-
-TOS_DIR = os.path.join(os.path.dirname(__file__), "tos_material")
+from autoplay.core.script_tool import ScriptTool
+from autoplay.core.templates import Template
+from autoplay.games.tos import ASSET_DIR
 
 
 def load_templates(script_tool: ScriptTool) -> dict[str, Template]:
-    return templates.load_templates(TOS_DIR, script_tool.scale_factor)
+    return templates.load_templates(ASSET_DIR, script_tool.scale_factor)

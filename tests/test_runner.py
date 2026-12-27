@@ -35,7 +35,7 @@ def sleeps():
 
 
 def test_plays_a_round_from_real_screenshots(load_image, blank, sleeps):
-    templates = load_templates(PROJECT_ROOT / "tos_material", 0.5)
+    templates = load_templates(PROJECT_ROOT / "autoplay/games/tos/assets", 0.5)
     tool = FakeTool([
         load_image("tos/confirm_coleader.png"),
         load_image("tos/prepare_moriarty.png"),

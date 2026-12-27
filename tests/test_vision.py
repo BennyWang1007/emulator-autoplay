@@ -9,7 +9,7 @@ from autoplay.core.vision import Vision
 @pytest.fixture(scope="module")
 def templates():
     return {
-        "tos": load_templates(PROJECT_ROOT / "tos_material", 0.5),
+        "tos": load_templates(PROJECT_ROOT / "autoplay/games/tos/assets", 0.5),
         "battle_cats": load_templates(PROJECT_ROOT / "cat", 0.5),
     }
 

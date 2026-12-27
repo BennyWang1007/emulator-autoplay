@@ -5,11 +5,11 @@ import pytest
 from autoplay.config import PROJECT_ROOT
 from autoplay.core.templates import MANIFEST_NAME, TemplateManifest
 
-MANIFESTS = sorted(PROJECT_ROOT.glob(f"*/{MANIFEST_NAME}"))
+MANIFESTS = sorted([*PROJECT_ROOT.glob(f"*/{MANIFEST_NAME}"), *PROJECT_ROOT.glob(f"autoplay/games/*/assets/{MANIFEST_NAME}")])
 SCALE_FACTORS = [0.5, 1.0]
 
 
-@pytest.mark.parametrize("path", MANIFESTS, ids=lambda path: path.parent.name)
+@pytest.mark.parametrize("path", MANIFESTS, ids=lambda path: path.parent.relative_to(PROJECT_ROOT).as_posix())
 class TestProjectManifests:
     def test_images_fit_inside_their_scan_area_and_the_screen(self, path):
         manifest = TemplateManifest(path.parent)
@@ -36,7 +36,9 @@ class TestProjectManifests:
 
 
 def test_every_game_manifest_is_checked():
-    assert {path.parent.name for path in MANIFESTS} == {"cat", "candy_crush_material", "tos_material"}
+    assert {path.parent.relative_to(PROJECT_ROOT).as_posix() for path in MANIFESTS} == {
+        "cat", "candy_crush_material", "autoplay/games/tos/assets",
+    }
 
 
 @pytest.fixture

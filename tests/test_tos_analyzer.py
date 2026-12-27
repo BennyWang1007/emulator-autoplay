@@ -1,7 +1,7 @@
 import pytest
 
 from autoplay.config import config
-from tos_toolkit import CardScreenAnalyzer
+from autoplay.games.tos.analyzer import CardScreenAnalyzer
 
 FULL_TEAM = "tos/battle_terry_emilia.png"
 FULL_TEAM_IDS = [2771, 10857, 2924, 2092, 2924, 2771]

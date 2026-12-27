@@ -10,7 +10,7 @@ from tos_toolkit import CardScreenAnalyzer
 from utils import Logger
 
 
-# TOS_DIR = os.path.join(os.path.dirname(__file__), "tos_material/")
+# TOS_DIR = os.path.join(os.path.dirname(__file__), "autoplay/games/tos/assets/")
 # TOS_SAMSUNG_DIR = os.path.join(os.path.dirname(__file__), "tos_material/for_samsung/")
 
 

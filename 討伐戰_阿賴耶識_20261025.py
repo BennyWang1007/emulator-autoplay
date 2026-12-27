@@ -12,7 +12,7 @@ from tos_toolkit import CardScreenAnalyzer
 from tos_templates import load_templates
 
 
-TOS_DIR = os.path.join(os.path.dirname(__file__), "tos_material/")
+TOS_DIR = os.path.join(os.path.dirname(__file__), "autoplay/games/tos/assets/")
 
 
 def alert_user() -> None:

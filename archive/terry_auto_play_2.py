@@ -3,7 +3,7 @@ import time
 
 from script_kit import ScriptTool, Box, MatLike
 
-TOS_DIR = os.path.join(os.path.dirname(__file__), "tos_material/")
+TOS_DIR = os.path.join(os.path.dirname(__file__), "autoplay/games/tos/assets/")
 print(TOS_DIR)
 
 
