@@ -5,6 +5,9 @@
 ```powershell
 python -m autoplay tos                             # 列出神魔的設定檔
 python -m autoplay tos 刷關_terry --max-plays 50   # F8 暫停／繼續，F9 結束
+python -m autoplay cats battle                      # 貓戰自動出貓，F7 開關
+python -m autoplay cats expedition                  # 加碼多多探險隊
+python -m autoplay cats team                        # 顯示目前隊伍的角色、等階、價格
 python -m pytest                                   # 離線測試，不需要模擬器
 ```
 

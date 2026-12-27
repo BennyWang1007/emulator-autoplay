@@ -15,4 +15,6 @@
 | `terry_auto_play_simulator_20260301.py` | 同上 | `刷關_terry` |
 | `討伐戰_阿賴耶識_20261025.py` | 改用設定檔；搬到這裡後 import 路徑已失效 | `討伐戰_阿賴耶識` |
 | `討伐戰_莫里亞蒂_20251031.py`、`討伐戰_莫里亞蒂_20251031_simple.py` | 同上 | `討伐戰_莫里亞蒂` |
+| `auto_cat.py`、`battle_cat.py` | 搬到 `autoplay/games/battle_cats/`，圖片也一起搬走了 | `cats battle` |
+| `加碼多多.py` | 同上 | `cats expedition` |
 | `tos_toolkit_old.py` | 已由 `autoplay/games/tos/analyzer.py` 取代 | |

@@ -10,7 +10,7 @@ from autoplay.core.vision import Vision
 def templates():
     return {
         "tos": load_templates(PROJECT_ROOT / "autoplay/games/tos/assets", 0.5),
-        "battle_cats": load_templates(PROJECT_ROOT / "cat", 0.5),
+        "battle_cats": load_templates(PROJECT_ROOT / "autoplay/games/battle_cats/assets", 0.5),
     }
 
 

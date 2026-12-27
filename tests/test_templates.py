@@ -37,7 +37,7 @@ class TestProjectManifests:
 
 def test_every_game_manifest_is_checked():
     assert {path.parent.relative_to(PROJECT_ROOT).as_posix() for path in MANIFESTS} == {
-        "cat", "candy_crush_material", "autoplay/games/tos/assets",
+        "candy_crush_material", "autoplay/games/battle_cats/assets", "autoplay/games/tos/assets",
     }
 
 
