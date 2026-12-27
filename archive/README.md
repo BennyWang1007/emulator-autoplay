@@ -13,4 +13,6 @@
 | `terry_公會任務_20251227_simulator.py`、`terry_公會任務_20260313_simulator.py` | 認不出 2026 年 9 月改版後的戰友空格 | `公會任務_terry` |
 | `terry_公會任務_20251005_simulator.py` | 同上；愛蜜莉雅隊，技能要選第二個（`choose = "bottom"`） | 無 |
 | `terry_auto_play_simulator_20260301.py` | 同上 | `刷關_terry` |
+| `討伐戰_阿賴耶識_20261025.py` | 改用設定檔；搬到這裡後 import 路徑已失效 | `討伐戰_阿賴耶識` |
+| `討伐戰_莫里亞蒂_20251031.py`、`討伐戰_莫里亞蒂_20251031_simple.py` | 同上 | `討伐戰_莫里亞蒂` |
 | `tos_toolkit_old.py` | 已由 `autoplay/games/tos/analyzer.py` 取代 | |

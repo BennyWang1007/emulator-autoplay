@@ -6,6 +6,8 @@ import pytest
 from autoplay.core import script_tool
 from autoplay.core.device import DeviceShell
 from autoplay.core.script_tool import ScriptTool
+from autoplay.core.templates import load_templates
+from autoplay.games.tos import ASSET_DIR
 
 SCREEN = "tos/battle_end.png"
 
@@ -44,9 +46,8 @@ def test_screen_size_follows_orientation(adb, orientation, expected):
 
 
 def test_find_and_click_taps_full_size_coordinates(adb):
-    from tos_templates import load_templates
     tool = ScriptTool(scale_factor=0.5)
-    templates = load_templates(tool)
+    templates = load_templates(ASSET_DIR, tool.scale_factor)
     tool.screencap()
     assert not tool.find_template_and_click(templates["level_up"])
     assert adb.commands == []
@@ -72,10 +73,9 @@ def test_swipe_and_click_in_order(adb):
 
 
 def test_template_counts(adb):
-    from tos_templates import load_templates
     tool = ScriptTool()
     tool.log_template_counts = True
-    templates = load_templates(tool)
+    templates = load_templates(ASSET_DIR, tool.scale_factor)
     tool.screencap()
     tool.find_template_from_screen([templates["level_up"], templates["play_again"]])
     assert tool.template_counts == {"play_again": 1}

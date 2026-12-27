@@ -1,6 +1,7 @@
 # Raid that plays the opening, then pauses for you to move the runes yourself (F8 to continue).
 coleader = "第七王子‧ 洛伊德"
-potions = ["stamina_potion_max", "stamina_potion_100", "stamina_potion_50"]
+potions = ["spirit_potion"]
+level_names = ["raid_long", "joint_operation_level_name_outer"]
 battle_start_wait = 10
 chrono_to_leader = true
 pause_when_stuck = true

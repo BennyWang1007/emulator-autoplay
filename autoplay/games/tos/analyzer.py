@@ -170,10 +170,11 @@ class CardScreenAnalyzer:
         path: str,
         icon_size: int,
         get_card_safezone_template: Callable[[MatLike], MatLike],
-    ) -> tuple[MatLike, MatLike] | tuple[None, None]:
+    ) -> tuple[MatLike, MatLike] | None:
+        """The card's safe zone and a blurred copy of it, or None if the image is missing or too small."""
         image: MatLike | None = cv2.imread(path, cv2.IMREAD_COLOR)
         if image is None or image.shape[0] < 160 or image.shape[1] < 160:
-            return None, None
+            return None
         image = image[:160, :160]
         image = CardScreenAnalyzer.card_template_resize(image, icon_size)
         safezone: MatLike = get_card_safezone_template(image)
@@ -190,7 +191,7 @@ class CardScreenAnalyzer:
         ]
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=8) as executor:
-            futures: dict[concurrent.futures.Future[tuple[MatLike, MatLike] | tuple[None, None]], int] = {
+            futures: dict[concurrent.futures.Future[tuple[MatLike, MatLike] | None], int] = {
                 executor.submit(
                     self.load_and_process_template,
                     path,
@@ -201,8 +202,8 @@ class CardScreenAnalyzer:
             }
             for future in concurrent.futures.as_completed(futures):
                 cid: int = futures[future]
-                result: tuple[MatLike, MatLike] | tuple[None, None] = future.result()
-                if result is None or result[0] is None:
+                result: tuple[MatLike, MatLike] | None = future.result()
+                if result is None:
                     continue
                 templates[cid], blurred[cid] = result
 
@@ -218,11 +219,10 @@ class CardScreenAnalyzer:
             if card_id is None:
                 raise ValueError(f"Unknown card {name!r}; add it to CardScreenAnalyzer.NAME_TO_ID")
             path = os.path.join(self.TOS_ASSETS_TEXTURE2D_PATH, f"{card_id:04d}i.png")
-            safezone, blur = self.load_and_process_template(path, self.icon_size, self.get_card_safezone_template)
-            if safezone is None:
+            result = self.load_and_process_template(path, self.icon_size, self.get_card_safezone_template)
+            if result is None:
                 raise FileNotFoundError(f"No usable image of {name} at {path}")
-            self.template_safezone_cache[card_id] = safezone
-            self.template_safezone_blur_cache[card_id] = blur
+            self.template_safezone_cache[card_id], self.template_safezone_blur_cache[card_id] = result
 
     def get_card_safezone_template(self, card_image: MatLike) -> MatLike:
         screen_size: tuple[int, int] = self.screen_size
