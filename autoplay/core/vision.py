@@ -6,6 +6,8 @@ from autoplay.core.geometry import Box
 from autoplay.core.logger import Logger
 from autoplay.core.templates import Template
 
+MIN_BRIGHTNESS = 0.75       # compared with the template; behind a window it is 0.3 to 0.5
+
 
 class Vision:
     """Holds the current screenshot and remembers the last match."""
@@ -25,6 +27,10 @@ class Vision:
         self.found_pos: tuple[int, int] = (0, 0)
         self.found_size: tuple[int, int] = (0, 0)
         self.last_found_index: int = -1
+
+        # Matching looks at shapes only, so a button that a window has darkened still matches.
+        # When True, templates that are much darker on the screen than in their image are not found
+        self.ignore_dimmed: bool = False
 
     def set_screen(self, image: MatLike) -> None:
         """Use a full-size BGR screenshot for the searches that follow."""
@@ -133,10 +139,21 @@ class Vision:
         templates = template if isinstance(template, list) else [template]
         for i, t in enumerate(templates):
             if self.find_image_center_from_screen(t.template, scan_area=t.scan_area, rgb=t.rgb):
+                if self.ignore_dimmed and self._is_dimmed(t):
+                    self.found = False
+                    continue
                 self.last_found_index = i
                 self.on_template_found(t)
                 return True
         return False
+
+    def _is_dimmed(self, template: Template) -> bool:
+        """Whether the template just found is much darker than its image."""
+        x = max(0, self.found_pos[0] - template.width // 2)
+        y = max(0, self.found_pos[1] - template.height // 2)
+        screen = self.screen if template.rgb else self.screen_gray
+        area = screen[y:y + template.height, x:x + template.width]
+        return bool(area.mean() < MIN_BRIGHTNESS * template.template.mean())
 
     def on_template_found(self, template: Template) -> None:
         """Called with each template that is found; subclasses may override it."""

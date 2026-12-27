@@ -63,6 +63,8 @@ class ScriptTool(Vision):
         self.screenshot_path: str = str(config.screenshot_dir / "screenshot.png")
         self.mode = mode
         self.random_offset: bool = False
+        # How long a click is held, in ms. Some games miss a tap that is released at once
+        self.hold_ms: int = 0
         # Template count logging
         self.log_template_counts: bool = False
         self.template_counts: dict[str, int] = {}
@@ -178,16 +180,21 @@ class ScriptTool(Vision):
         if self.mode == "adb":
             x, y = int(x), int(y)
             self.logger.debug(f"clicking at {x}, {y} (unscaled)")
-            self.send_command(f"input tap {x} {y}")
+            self.send_command(self._tap_command(x, y))
         elif self.mode == "screen":
             pg.click(x, y)
         else:
             raise ValueError("Invalid mode")
 
+    def _tap_command(self, x: int, y: int) -> str:
+        if self.hold_ms:
+            return f"input swipe {x} {y} {x} {y} {self.hold_ms}"
+        return f"input tap {x} {y}"
+
     def click_in_order_unscaled(self, positions: list[tuple[int, int]]) -> None:
         if self.mode == "adb":
             assert self.device, "Device must be specified for adb mode"
-            commands = " && sleep 0.2 && ".join(f"input tap {x} {y}" for x, y in positions)
+            commands = " && sleep 0.2 && ".join(self._tap_command(x, y) for x, y in positions)
             self.send_command(commands)
         elif self.mode == "screen":
             for x, y in positions:

@@ -25,6 +25,8 @@ BATTLE_SCREENS = FIXTURES / "battle_cats/battle_screens"
 ANSWERS = tomllib.loads((BATTLE_SCREENS / "answers.toml").read_text(encoding="utf-8"))
 BUTTON_SCREENS = FIXTURES / "battle_cats/buttons"
 BUTTONS = tomllib.loads((BUTTON_SCREENS / "answers.toml").read_text(encoding="utf-8"))
+EXPEDITION_SCREENS = FIXTURES / "battle_cats/expedition"
+EXPEDITION = tomllib.loads((EXPEDITION_SCREENS / "answers.toml").read_text(encoding="utf-8"))
 MENU = "energy_menu.png"
 CATAMIN = "unable_continue.png"            # "要使用1個喵力達A嗎？"
 CONTINUE = "continue_for_cat_food.png"      # "要使用30個貓罐頭…復活嗎？"
@@ -246,7 +248,7 @@ def test_never_spends_cat_food(screen, create, change):
 
 
 @pytest.mark.parametrize("name, click", [
-    (MENU, (916, 616)),                     # the largest energy drink
+    (MENU, (800, 356)),                     # a window in front of the energy drinks
     ("re_explore.png", (1528, 132)),
     ("battle_slot_cooling_down.png", (800, 570)),     # nothing to do: tap the middle
 ])
@@ -254,3 +256,24 @@ def test_expedition(screen, name, click):
     tool = CatTool([screen(name)])
     create_expedition(tool, sleep=lambda seconds: None).run()
     assert tool.clicks == [click]
+
+
+def test_expedition_screens_all_have_answers():
+    assert {path.stem for path in EXPEDITION_SCREENS.glob("*.png")} == set(EXPEDITION)
+
+
+@pytest.mark.parametrize("name", EXPEDITION)
+def test_expedition_presses_the_right_button(screen, name):
+    tool = CatTool([screen(f"expedition/{name}.png")])
+    rule = create_expedition(tool, sleep=lambda seconds: None).step()
+    assert rule and rule.name == EXPEDITION[name]["rule"]
+    [(x, y)] = tool.clicks
+    x1, y1, x2, y2 = EXPEDITION[name]["button"]
+    assert x1 < x < x2 and y1 < y < y2
+
+
+def test_clicks_are_held(screen):
+    # The game misses taps that are released at once
+    tool = CatTool([screen(MENU)])
+    Battle(tool)
+    assert tool.hold_ms >= 100

@@ -72,6 +72,14 @@ def test_swipe_and_click_in_order(adb):
     assert adb.commands == ["input swipe 1 2 3 4 200", "input tap 1 2 && sleep 0.2 && input tap 3 4"]
 
 
+def test_clicks_can_be_held(adb):
+    tool = ScriptTool()
+    tool.hold_ms = 100
+    tool.click_unscaled(5, 6)
+    tool.click_in_order_unscaled([(1, 2), (3, 4)])
+    assert adb.commands == ["input swipe 5 6 5 6 100", "input swipe 1 2 1 2 100 && sleep 0.2 && input swipe 3 4 3 4 100"]
+
+
 def test_template_counts(adb):
     tool = ScriptTool()
     tool.log_template_counts = True

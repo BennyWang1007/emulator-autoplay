@@ -74,6 +74,10 @@ search = "full"
 [templates.accept_bonus_reward]
 position = [1224, 96]
 
+[templates.close_area_choice]
+position = [1177, 134]
+search = { pad = 20 }
+
 [templates.explore_result]
 
 [templates.re_explore]

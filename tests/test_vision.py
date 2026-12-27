@@ -44,3 +44,15 @@ def test_found_position_is_the_template_centre(load_image, templates):
     assert vision.find_template_from_screen([templates["tos"]["level_up"], templates["tos"]["play_again"]])
     assert vision.last_found_index == 1
     assert vision.get_found_pos_unscaled() == (680 + 60, 1400 + 60)
+
+
+def test_dimmed_buttons_can_be_ignored(load_image, templates):
+    # A window covers the energy drinks, which are darkened but still visible
+    energy = templates["battle_cats"]["energyC"]
+    vision = Vision(scale_factor=0.5)
+    vision.ignore_dimmed = True
+    vision.set_screen(load_image("battle_cats/energy_menu.png"))
+    assert not vision.find_template_from_screen(energy)
+    assert not vision.found
+    vision.set_screen(load_image("battle_cats/expedition/exploring.png"))
+    assert vision.find_template_from_screen(energy)

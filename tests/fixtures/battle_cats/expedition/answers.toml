@@ -1,0 +1,32 @@
+# What cats expedition has to press on each screenshot in this folder, checked by eye.
+#
+# rule    the rule that matches
+# button  [x1, y1, x2, y2] of the button to press, or of the window to tap away
+
+[explore_again]
+rule = "explore again"
+button = [1480, 90, 1580, 190]
+
+[area_choice]       # opened by tapping the middle; "explore again" can be seen behind it
+rule = "close area choice"
+button = [1165, 125, 1250, 205]
+
+[start_exploring]
+rule = "start exploring"
+button = [496, 520, 728, 616]
+
+[exploring]
+rule = "use energy"
+button = [872, 570, 968, 660]
+
+[confirm_catamin_c]
+rule = "confirm energy"
+button = [480, 600, 712, 696]
+
+[bonus_reward]      # 領取報酬
+rule = "bonus reward"
+button = [1180, 90, 1444, 156]
+
+[item_found]        # 領取報酬 can be seen behind the window
+rule = "close popup"
+button = [326, 336, 1274, 564]

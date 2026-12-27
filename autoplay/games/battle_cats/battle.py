@@ -8,7 +8,7 @@ from autoplay.core.logger import Logger
 from autoplay.core.runner import GameRunner, Rule
 from autoplay.core.script_tool import ScriptTool
 from autoplay.core.templates import load_templates
-from autoplay.games.battle_cats import ASSET_DIR
+from autoplay.games.battle_cats import ASSET_DIR, prepare
 from autoplay.games.battle_cats.cat_food import cat_food_rule
 from autoplay.games.battle_cats.reader import SLOTS, crop, read_money, read_slots
 from autoplay.games.battle_cats.units import Unit, load_catalog
@@ -46,6 +46,7 @@ class Battle:
         use_catamin: bool = True,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
+        prepare(tool)
         self.tool = tool
         self.priority = priority
         self.logger = Logger("battle cats")
