@@ -1,0 +1,75 @@
+# Format: see autoplay/core/templates.py
+resolution = [1600, 900]
+
+# ---- Battles (auto_cat) ----
+[templates.yes_button]
+
+[templates.yes_recover_stamina]
+
+[templates.back_to_map]
+
+[templates.start_battle]
+
+[templates.pause_button]
+
+[templates.money_lv1]
+
+[templates.money_lv1_2]
+
+[templates.first_finish]
+search = { box = [580, 580, 1020, 320] }
+
+[templates.conversation_box]
+search = { box = [325, 560, 948, 38] }
+
+[templates.conversation_box_2]
+search = { box = [325, 560, 948, 38] }
+
+[templates.unable_continue]
+position = [520, 344]
+
+[templates.unable_continue_recover]
+position = [456, 288]
+
+# ---- Gamatoto expedition (加碼多多) ----
+[templates.yes_start_explore]
+position = [560, 544]
+
+[templates.yes_start_explore2]
+position = [576, 536]
+
+[templates.energyA]
+image = "energy_a.png"
+position = [656, 576]
+
+[templates.energyB]
+image = "energy_b.png"
+position = [760, 576]
+
+[templates.energyC]
+image = "energy_c.png"
+position = [872, 576]
+
+[templates.accept_use_energy]
+image = "yes_use_energy.png"
+position = [544, 608]
+search = "full"
+
+[templates.yes_replace_worker]
+position = [576, 584]
+
+[templates.popup_box_edge]
+image = "after_use_energy.png"
+position = [320, 328]
+search = "full"
+
+[templates.accept_bonus_reward]
+position = [1224, 96]
+
+[templates.explore_result]
+
+[templates.re_explore]
+position = [1480, 96]
+
+[templates.re_explore2]
+position = [1480, 96]

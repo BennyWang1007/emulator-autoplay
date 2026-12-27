@@ -41,7 +41,7 @@ def main(max_play_times: int | None = None) -> None:
     terry_template = script_tool.load_template(TOS_SAMSUNG_DIR + "terry_icon_at40,1048_size112,80.png", Box(40, 1048, 112, 80, width_height=True), "terry")
     魔滅_template = script_tool.load_template(TOS_SAMSUNG_DIR + "mormie_icon_at224,1056_size112,80.png", Box(224, 1056, 112, 80, width_height=True), "魔滅")
 
-    # empty_coleader_template = script_tool.load_template(TOS_DIR + "empty_coleader_at736,412_size136,140.png")
+    # empty_coleader_template = script_tool.load_template(TOS_DIR + "empty_coleader.png")
     # empty_coleader_area = Box(736, 412, 136, 140, width_height=True)
 
     # is_empty_coleader_template = script_tool.load_template(TOS_SAMSUNG_DIR + "is_empty_coleader_at880,1696_size160,200.png")

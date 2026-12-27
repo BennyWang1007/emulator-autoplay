@@ -1,0 +1,80 @@
+# Format: see autoplay/core/templates.py
+# A new image such as claim_btn12.png is picked up by its group automatically.
+resolution = [900, 1600]
+
+# Captured from a smaller window, so they are enlarged when loaded
+[rescale]
+from = [546, 984]
+images = [
+    "bomb.png",
+    "bomb2.png",
+    "play_btn.png",
+    "play_btn2.png",
+    "continue_btn.png",
+    "continue_btn2.png",
+    "continue_btn3.png",
+    "claim_btn4.png",
+    "claim_btn5.png",
+    "letsgo_btn.png",
+    "sweet_btn.png",
+    "sweet_btn2.png",
+    "sweet_btn3.png",
+    "sweet_btn4.png",
+    "ok_btn.png",
+    "close_btn.png",
+    "close_btn2.png",
+    "cross.png",
+    "cross2.png",
+    "cross3.png",
+    "cross_seasonpass.png",
+    "rare_claim.png",
+    "rare_sweet.png",
+    "rare_sweet2.png",
+    "rare_letsgo.png",
+]
+
+[templates.launch_btn]
+images = "launch_btn*.png"
+
+[templates.bomb]
+images = "bomb*.png"
+
+[templates.next_btn]
+images = "next_btn*.png"
+
+[templates.cross]
+images = "cross*.png"
+
+[templates.continue_btn]
+images = "continue_btn*.png"
+
+[templates.play_btn]
+images = "play_btn*.png"
+
+[templates.claim_btn]
+images = "claim_btn*.png"
+
+[templates.close_btn]
+images = "close_btn*.png"
+
+[templates.skip]
+images = "skip*.png"
+
+[templates.letsgo_btn]
+images = "letsgo_btn*.png"
+
+[templates.sweet_btn]
+images = "sweet_btn*.png"
+
+[templates.start_btn]
+images = "start_btn*.png"
+
+[templates.ok_btn]
+images = "ok_btn*.png"
+
+[templates.egg]
+images = "egg*.png"
+
+# Rarely seen buttons
+[templates.rare]
+images = "rare_*.png"

@@ -1,77 +1,11 @@
 import os
 import time
 
-from script_kit import ScriptTool, Box, Template
+from autoplay.core.templates import load_templates
+from script_kit import ScriptTool, Template
 from utils import Logger
 
 CAT_DIR = os.path.join(os.path.dirname(__file__), "cat")
-
-
-def load_templates(script_tool):
-    """Load all templates with structured arguments."""
-    return {
-        "yes_start_explore": script_tool.load_template(
-            path=os.path.join(CAT_DIR, "yes_start_explore_at560,544_size104,72.png"),
-            scan_area=Box(560, 544, 104, 72, width_height=True),
-            name="yes_start_explore",
-        ),
-        "yes_start_explore2": script_tool.load_template(
-            path=os.path.join(CAT_DIR, "yes_start_explore_at576,536_size72,64.png"),
-            scan_area=Box(576, 536, 72, 64, width_height=True),
-            name="yes_start_explore2",
-        ),
-        "energyA": script_tool.load_template(
-            path=os.path.join(CAT_DIR, "energy_a_at656,576_size80,80.png"),
-            scan_area=Box(656, 576, 80, 80, width_height=True),
-            name="energyA",
-        ),
-        "energyB": script_tool.load_template(
-            path=os.path.join(CAT_DIR, "energy_b_at760,576_size88,80.png"),
-            scan_area=Box(760, 576, 88, 80, width_height=True),
-            name="energyB",
-        ),
-        "energyC": script_tool.load_template(
-            path=os.path.join(CAT_DIR, "energy_c_at872,576_size88,80.png"),
-            scan_area=Box(872, 576, 88, 80, width_height=True),
-            name="energyC",
-        ),
-        "accept_use_energy": script_tool.load_template(
-            path=os.path.join(CAT_DIR, "yes_use_energy_at544,608_size104,80.png"),
-            scan_area=None,
-            name="accept_use_energy",
-        ),
-        "yes_replace_worker": script_tool.load_template(
-            # path=os.path.join(CAT_DIR, "yes_replace_worker_at576,608_size72,64.png"),
-            path=os.path.join(CAT_DIR, "yes_replace_worker_at576,584_size72,64.png"),
-            scan_area=Box(576, 584, 72, 64, width_height=True),
-            name="yes_replace_worker",
-        ),
-        "popup_box_edge": script_tool.load_template(
-            path=os.path.join(CAT_DIR, "after_use_energy_at320,328_size960,56.png"),
-            scan_area=None,
-            name="popup_box_edge",
-        ),
-        "accept_bonus_reward": script_tool.load_template(
-            path=os.path.join(CAT_DIR, "accept_bonus_reward_at1224,96_size176,56.png"),
-            scan_area=Box(1224, 96, 176, 56, width_height=True),
-            name="accept_bonus_reward",
-        ),
-        "explore_result": script_tool.load_template(
-            path=os.path.join(CAT_DIR, "explore_result.png"),
-            scan_area=None,
-            name="explore_result",
-        ),
-        "re_explore": script_tool.load_template(
-            path=os.path.join(CAT_DIR, "re-explore_at1480,96_size96,72.png"),
-            scan_area=Box(1480, 96, 96, 72, width_height=True),
-            name="re_explore",
-        ),
-        "re_explore2": script_tool.load_template(
-            path=os.path.join(CAT_DIR, "re-explore2_at1480,96_size96,72.png"),
-            scan_area=Box(1480, 96, 96, 72, width_height=True),
-            name="re_explore2",
-        ),
-    }
 
 
 def main() -> None:
@@ -84,7 +18,7 @@ def main() -> None:
     logger = Logger(__name__)
 
     logger.info("Start loading templates")
-    templates = load_templates(script_tool)
+    templates = load_templates(CAT_DIR, script_tool.scale_factor)
     energy_templates: list[Template] = [
         templates["energyC"], templates["energyB"], templates["energyA"]
     ]

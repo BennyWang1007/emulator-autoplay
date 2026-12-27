@@ -1,0 +1,152 @@
+# Format: see autoplay/core/templates.py
+resolution = [900, 1600]
+
+# ---- Skills ----
+[templates.emilia_skill]
+position = [184, 616]
+search = "row"
+
+[templates.emilia_skill_opt2]
+position = [368, 832]
+
+[templates.active_skill_confirm]
+image = "emilia_skill_confirm.png"
+position = [216, 1200]
+
+[templates.terry_skill]
+image = "terry_icon.png"
+position = [20, 588]
+
+[templates.mondana]
+position = [172, 600]
+
+[templates.chrono_in_moriaty]
+position = [56, 680]
+
+# ---- Choosing the co-leader ----
+[templates.is_empty_coleader]
+position = [732, 1176]
+
+[templates.is_empty_coleader1]
+image = "empty_coleader1.png"
+position = [744, 408]
+search = { pad = 60 }
+
+[templates.is_empty_coleader2]
+image = "empty_coleader2.png"
+position = [744, 408]
+search = { pad = 60 }
+
+[templates.is_empty_coleader3]
+image = "empty_coleader3.png"
+position = [744, 408]
+search = { pad = 60 }
+
+[templates.is_empty_coleader_new]
+image = "empty_coleader_new.png"
+position = [744, 384]
+search = { pad = 60 }
+
+[templates.coleader_terry]
+search = { box = [56, 0, 60, 1600] }
+
+[templates.confirm_coleader]
+position = [496, 1000]
+
+# ---- Entering a battle ----
+[templates.title_screen]
+position = [292, 1248]
+
+[templates.confirm_to_battle]
+position = [680, 1464]
+
+# The button sits higher when the level has restrictions
+[templates.confirm_to_battle_high]
+position = [680, 1456]
+
+[templates.joint_operation_level_name_outer]
+position = [376, 1208]
+search = "full"
+
+[templates.joint_operation_level_name_inner]
+position = [224, 584]
+search = "full"
+
+# ---- During and after a battle ----
+[templates.health_bar_icon]
+position = [32, 720]
+
+[templates.bronze_card]
+image = "bronze_card_icon.png"
+search = { box = [60, 1000, 800, 600] }
+
+[templates.silver_card]
+image = "silver_card_icon.png"
+search = { box = [60, 1000, 800, 600] }
+
+[templates.platinum_card]
+image = "platinum_card_icon.png"
+search = { box = [60, 1000, 800, 600] }
+
+[templates.first_level_clear]
+
+[templates.skill_lv_up]
+
+[templates.level_up]
+position = [380, 680]
+
+[templates.play_again]
+position = [680, 1400]
+
+[templates.back_to_menu]
+position = [104, 1416]
+
+# ---- Stamina ----
+[templates.stamina_potion_max]
+position = [160, 792]
+search = "column"
+
+[templates.stamina_potion_100]
+position = [160, 648]
+search = "column"
+
+[templates.stamina_potion_50]
+position = [160, 496]
+search = "column"
+
+[templates.spirit_potion]
+position = [144, 824]
+search = "full"
+
+[templates.confirm_use_potion]
+position = [220, 1368]
+search = "full"
+
+[templates.stamina_recovered]
+position = [372, 680]
+search = "full"
+
+# ---- Variants only used by older scripts, or not at all ----
+[templates.confirm_coleader_wide]
+position = [620, 588]
+
+[templates.confirm_to_battle_low]
+position = [680, 1476]
+
+[templates.confirm_to_battle_wide]
+position = [648, 1488]
+
+[templates.empty_coleader]
+position = [736, 412]
+
+[templates.play_again_wide]
+position = [650, 910]
+
+[templates.roid_earth_skill_pot1]
+position = [288, 480]
+
+[templates.terry_icon_tall]
+position = [20, 588]
+
+[templates.terry_icon_narrow]
+position = [35, 600]

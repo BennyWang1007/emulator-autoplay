@@ -65,7 +65,7 @@ def main(max_play_times: int | None = None) -> None:
     terry_template = script_tool.load_template(TOS_SAMSUNG_DIR + "terry_icon_at28,1060_size124,116.png")
     terry_area = Box(28, 1060, 124, 116, width_height=True)
 
-    # empty_coleader_template = script_tool.load_template(TOS_DIR + "empty_coleader_at736,412_size136,140.png")
+    # empty_coleader_template = script_tool.load_template(TOS_DIR + "empty_coleader.png")
     # empty_coleader_area = Box(736, 412, 136, 140, width_height=True)
 
     is_empty_coleader_template = script_tool.load_template(TOS_SAMSUNG_DIR + "is_empty_coleader_at880,1696_size160,200.png")

@@ -39,22 +39,22 @@ def main() -> None:
 
     # auto_play_process = subprocess.Popen(["python", "D:/project/tos_auto_play/play_once.py"])
 
-    terry_template = script_tool.load_template(TOS_DIR + "terry_icon_at20,588_size120,100.png")
+    terry_template = script_tool.load_template(TOS_DIR + "terry_icon.png")
     terry_area = Box(20, 588, 120, 100, width_height=True)
 
-    # empty_coleader_template = script_tool.load_template(TOS_DIR + "empty_coleader_at736,412_size136,140.png")
+    # empty_coleader_template = script_tool.load_template(TOS_DIR + "empty_coleader.png")
     # empty_coleader_area = Box(736, 412, 136, 140, width_height=True)
 
-    is_empty_coleader_template = script_tool.load_template(TOS_DIR + "is_empty_coleader_at732,1176_size140,168.png")
+    is_empty_coleader_template = script_tool.load_template(TOS_DIR + "is_empty_coleader.png")
     is_empty_coleader_area = Box(732, 1176, 140, 168, width_height=True)
 
-    coleader_terry_template = script_tool.load_template(TOS_DIR + "coleader_terry_at_x56_size60,124.png")
+    coleader_terry_template = script_tool.load_template(TOS_DIR + "coleader_terry.png")
     coleader_terry_area = Box(56, 0, 60, 1600, width_height=True)
 
-    confirm_coleader_template = script_tool.load_template(TOS_DIR + "confirm_coleader_at620,588_size152,44.png")
+    confirm_coleader_template = script_tool.load_template(TOS_DIR + "confirm_coleader_wide.png")
     confirm_coleader_area = Box(620, 588, 152, 44, width_height=True)
 
-    confirm_to_battle_template = script_tool.load_template(TOS_DIR + "confirm_to_battle_at680,1476_size120,48.png")
+    confirm_to_battle_template = script_tool.load_template(TOS_DIR + "confirm_to_battle_low.png")
     confirm_to_battle_area = Box(680, 1476, 120, 48, width_height=True)
 
     silver_card_template = script_tool.load_template(TOS_DIR + "silver_card_icon.png")
@@ -65,14 +65,14 @@ def main() -> None:
     item_lists = [bronze_card_template, silver_card_template, platinum_card_template]
     drop_item_area = Box(60, 1000, 800, 600, width_height=True)
 
-    play_again_template = script_tool.load_template(TOS_DIR + "play_again_at650,910_size160,60.png")
+    play_again_template = script_tool.load_template(TOS_DIR + "play_again_wide.png")
     play_again_area = Box(650, 910, 160, 60, width_height=True)
 
     use_max_potion_template = script_tool.load_template(TOS_DIR + "use_max_potion.png")
-    confirm_use_potion_template = script_tool.load_template(TOS_DIR + "confirm_use_potion_at220,1368_size120,40.png")
-    stamina_recovered_template = script_tool.load_template(TOS_DIR + "stamina_recovered_at372,680_size188,64.png")
+    confirm_use_potion_template = script_tool.load_template(TOS_DIR + "confirm_use_potion.png")
+    stamina_recovered_template = script_tool.load_template(TOS_DIR + "stamina_recovered.png")
 
-    level_up_template = script_tool.load_template(TOS_DIR + "level_up_at380,680_size200,64.png")
+    level_up_template = script_tool.load_template(TOS_DIR + "level_up.png")
     level_up_area = Box(380, 680, 200, 64, width_height=True)
 
     """ ------------------ Main Loop ------------------ """

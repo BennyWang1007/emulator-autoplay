@@ -7,98 +7,20 @@ import time
 # from cv2.typing import MatLike
 
 import battle_cat as bc
-from script_kit import ScriptTool, Box, timeit, Template
+from autoplay.core.templates import load_templates
+from script_kit import ScriptTool, timeit, Template
 
 print("auto_cat.py")
 
 SCALEFACTOR = 0.5
 
-template_names = {
-    "yes_button": "yes_button.png",
-    "yes_recover_stamina": "yes_recover_stamina.png",
-    "back_to_map": "back_to_map.png",
-    "start_battle": "start_battle.png",
-    "pause_button": "pause_button.png",
-    "money_lv1": "money_lv1.png",
-    "money_lv1_2": "money_lv1_2.png",
-    "first_finish": "first_finish.png",
-    "conversation_box": "conversation_box.png",
-    "conversation_box_2": "conversation_box_2.png",
-    "unable_continue": "unable_continue_at520,344_size544,56.png",
-    "unable_continue_recover": "unable_continue_recover_at456,288_size680,56.png",
-}
-
-
-# @timeit
-# def load_template(name: str) -> dict[str, MatLike]:
-#     def process_template(template: MatLike) -> MatLike:
-#         tmp = cv2.cvtColor(template, cv2.COLOR_BGR2GRAY)
-#         new_shape = (int(tmp.shape[1] * SCALEFACTOR), int(tmp.shape[0] * SCALEFACTOR))
-#         return cv2.resize(tmp, new_shape, interpolation=cv2.INTER_LINEAR)
-
-#     return {key: process_template(cv2.imread(os.path.join(os.path.dirname(__file__), "cat", value)))
-#             for key, value in template_names.items()}
+CAT_DIR = os.path.join(os.path.dirname(__file__), "cat")
 
 
 @timeit
 def load_template(script_tool: ScriptTool) -> dict[str, Template]:
-    return {
-        "yes_button": script_tool.load_template(
-            path=os.path.join(os.path.dirname(__file__), "cat", "yes_button.png"),
-        ),
-        "yes_recover_stamina": script_tool.load_template(
-            path=os.path.join(os.path.dirname(__file__), "cat", "yes_recover_stamina.png"),
-        ),
-        "back_to_map": script_tool.load_template(
-            path=os.path.join(os.path.dirname(__file__), "cat", "back_to_map.png"),
-        ),
-        "start_battle": script_tool.load_template(
-            path=os.path.join(os.path.dirname(__file__), "cat", "start_battle.png"),
-        ),
-        "pause_button": script_tool.load_template(
-            path=os.path.join(os.path.dirname(__file__), "cat", "pause_button.png"),
-        ),
-        "money_lv1": script_tool.load_template(
-            path=os.path.join(os.path.dirname(__file__), "cat", "money_lv1.png"),
-        ),
-        "money_lv1_2": script_tool.load_template(
-            path=os.path.join(os.path.dirname(__file__), "cat", "money_lv1_2.png"),
-        ),
-        "first_finish": script_tool.load_template(
-            path=os.path.join(os.path.dirname(__file__), "cat", "first_finish.png"),
-            scan_area=Box(580, 580, 1020, 690, width_height=True),
-        ),
-        "conversation_box": script_tool.load_template(
-            path=os.path.join(os.path.dirname(__file__), "cat", "conversation_box.png"),
-            scan_area=Box(325, 560, 948, 38, width_height=True),
-        ),
-        "conversation_box_2": script_tool.load_template(
-            path=os.path.join(os.path.dirname(__file__), "cat", "conversation_box_2.png"),
-            scan_area=Box(325, 560, 948, 38, width_height=True),
-        ),
-        "unable_continue": script_tool.load_template(
-            path=os.path.join(os.path.dirname(__file__), "cat", "unable_continue_at520,344_size544,56.png"),
-            scan_area=Box(520, 344, 544, 56, width_height=True)
-        ),
-        "unable_continue_recover": script_tool.load_template(
-            path=os.path.join(os.path.dirname(__file__), "cat", "unable_continue_recover_at456,288_size680,56.png"),
-            scan_area=Box(456, 288, 680, 56, width_height=True)
-        ),
-    }
+    return load_templates(CAT_DIR, script_tool.scale_factor)
 
-
-# def new_shape(img: MatLike) -> tuple[int, int]:
-#     return (int(img.shape[1] * SCALEFACTOR), int(img.shape[0] * SCALEFACTOR))
-
-
-# templates = {key: cv2.cvtColor(cv2.imread(os.path.join(os.path.dirname(__file__), "cat", value)), cv2.COLOR_BGR2GRAY)
-#              for key, value in template_names.items()}
-# # scale down the image by scalefactor
-# templates = {key: cv2.resize(value, new_shape(value), interpolation=cv2.INTER_LINEAR)
-#              for key, value in load_template("").items()}
-
-
-# templates = load_template(template_names)
 
 X0, X1 = 425, 1158
 Y0, Y1 = 690, 820

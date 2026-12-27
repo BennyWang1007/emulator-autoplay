@@ -44,7 +44,7 @@ def load_templates(script_tool: ScriptTool):
             name="魔滅"
         ),
         # "empty_coleader": script_tool.load_template(
-        #     path=os.path.join(TOS_SAMSUNG_DIR, "empty_coleader_at736,412_size136,140.png"),
+        #     path=os.path.join(TOS_SAMSUNG_DIR, "empty_coleader.png"),
         #     scan_area=Box(736, 412, 136, 140, width_height=True),
         #     name="empty_coleader"
         # ),
@@ -157,7 +157,7 @@ def main(max_play_times: int | None = None) -> None:
     # )
 
     # # empty_coleader_template = script_tool.load_template(
-    # #     path=os.path.join(TOS_DIR, "empty_coleader_at736,412_size136,140.png"),
+    # #     path=os.path.join(TOS_DIR, "empty_coleader.png"),
     # #     scan_area=Box(736, 412, 136, 140, width_height=True),
     # #     name="empty_coleader"
     # # )

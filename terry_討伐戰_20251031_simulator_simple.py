@@ -20,51 +20,51 @@ def load_templates(script_tool: ScriptTool):
     """Load all templates with structured arguments."""
     return {
         "emilia_skill": script_tool.load_template(
-            path=os.path.join(TOS_DIR, "emilia_skill_at184,616_size80,80.png"),
+            path=os.path.join(TOS_DIR, "emilia_skill.png"),
             scan_area=Box(0, 616, 900, 80, width_height=True),  # full screen width
             name="emilia_skill"
         ),
 
         "emilia_skill_opt2": script_tool.load_template(
-            path=os.path.join(TOS_DIR, "emilia_skill_opt2_at368,832_size160,96.png"),
+            path=os.path.join(TOS_DIR, "emilia_skill_opt2.png"),
             scan_area=Box(368, 832, 160, 96, width_height=True),
             name="emilia_skill_opt2"
         ),
 
         "active_skill_confirm": script_tool.load_template(
-            path=os.path.join(TOS_DIR, "emilia_skill_confirm_at216,1200_size120,56.png"),
+            path=os.path.join(TOS_DIR, "emilia_skill_confirm.png"),
             scan_area=Box(216, 1200, 120, 56, width_height=True),
             name="active_skill_confirm"
         ),
 
         "terry_skill": script_tool.load_template(
-            path=os.path.join(TOS_DIR, "terry_icon_at20,588_size120,100.png"),
+            path=os.path.join(TOS_DIR, "terry_icon.png"),
             scan_area=Box(0, 588, 900, 100, width_height=True),  # full screen width
             name="terry_skill"
         ),
         "is_empty_coleader": script_tool.load_template(
-            path=os.path.join(TOS_DIR, "is_empty_coleader_at732,1176_size140,168.png"),
+            path=os.path.join(TOS_DIR, "is_empty_coleader.png"),
             scan_area=Box(732, 1176, 140, 168, width_height=True),
             name="is_empty_coleader"
         ),
         "coleader_terry": script_tool.load_template(
-            path=os.path.join(TOS_DIR, "coleader_terry_at_x56_size60,124.png"),
+            path=os.path.join(TOS_DIR, "coleader_terry.png"),
             scan_area=Box(56, 0, 60, 1600, width_height=True),  # full screen height
             name="coleader_terry"
         ),
         "confirm_coleader": script_tool.load_template(
-            path=os.path.join(TOS_DIR, "confirm_coleader_at620,588_size152,44.png"),
+            path=os.path.join(TOS_DIR, "confirm_coleader_wide.png"),
             scan_area=Box(620, 588, 152, 44, width_height=True),
             name="confirm_coleader"
         ),
         "confirm_to_battle": script_tool.load_template(
-            path=os.path.join(TOS_DIR, "confirm_to_battle_at680,1476_size120,48.png"),
+            path=os.path.join(TOS_DIR, "confirm_to_battle_low.png"),
             scan_area=Box(680, 1476, 120, 48, width_height=True),
             name="confirm_to_battle"
         ),
         # it becomes higher if the level has limitation
         "confirm_to_battle_high": script_tool.load_template(
-            path=os.path.join(TOS_DIR, "confirm_to_battle_at680,1456_size120,48.png"),
+            path=os.path.join(TOS_DIR, "confirm_to_battle_high.png"),
             scan_area=Box(680, 1456, 120, 48, width_height=True),
             name="confirm_to_battle_high"
         ),
@@ -84,42 +84,42 @@ def load_templates(script_tool: ScriptTool):
             name="platinum_card"
         ),
         "play_again": script_tool.load_template(
-            path=os.path.join(TOS_DIR, "play_again_at680,1400_size120,120.png"),
+            path=os.path.join(TOS_DIR, "play_again.png"),
             scan_area=Box(680, 1400, 120, 120, width_height=True),
             name="play_again"
         ),
         "stamina_potion_max": script_tool.load_template(
-            path=os.path.join(TOS_DIR, "stamina_potion_max_at160,792_size80,80.png"),
+            path=os.path.join(TOS_DIR, "stamina_potion_max.png"),
             scan_area=Box(160, 0, 80, 1600, width_height=True),  # full screen height
             name="stamina_potion_max"
         ),
         "stamina_potion_50": script_tool.load_template(
-            path=os.path.join(TOS_DIR, "stamina_potion_50_at160,496_size80,80.png"),
+            path=os.path.join(TOS_DIR, "stamina_potion_50.png"),
             scan_area=Box(160, 0, 80, 1600, width_height=True),  # full screen height
             name="stamina_potion_50"
         ),
         "stamina_potion_100": script_tool.load_template(
-            path=os.path.join(TOS_DIR, "stamina_potion_100_at160,648_size80,80.png"),
+            path=os.path.join(TOS_DIR, "stamina_potion_100.png"),
             scan_area=Box(160, 0, 80, 1600, width_height=True),  # full screen height
             name="stamina_potion_100"
         ),
         "confirm_use_potion": script_tool.load_template(
-            path=os.path.join(TOS_DIR, "confirm_use_potion_at220,1368_size120,40.png"),
+            path=os.path.join(TOS_DIR, "confirm_use_potion.png"),
             scan_area=None,
             name="confirm_use_potion"
         ),
         "stamina_recovered": script_tool.load_template(
-            path=os.path.join(TOS_DIR, "stamina_recovered_at372,680_size188,64.png"),
+            path=os.path.join(TOS_DIR, "stamina_recovered.png"),
             scan_area=None,
             name="stamina_recovered"
         ),
         "level_up": script_tool.load_template(
-            path=os.path.join(TOS_DIR, "level_up_at380,680_size200,64.png"),
+            path=os.path.join(TOS_DIR, "level_up.png"),
             scan_area=Box(380, 680, 200, 64, width_height=True),
             name="level_up"
         ),
         "chrono_in_moriaty": script_tool.load_template(
-            path=os.path.join(TOS_DIR, "chrono_in_moriaty_at56,680_size40,40.png"),
+            path=os.path.join(TOS_DIR, "chrono_in_moriaty.png"),
             scan_area=Box(56, 680, 40, 40, width_height=True),
             name="chrono_in_moriaty"
         )

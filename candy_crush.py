@@ -3,13 +3,13 @@ import sys
 import time
 
 import cv2
-from cv2.typing import MatLike
 import numpy as np
 import pyautogui as pg
 
 import script_kit as sk
 from autoplay.config import config
-from script_kit import DEVICE_RESOLUTION, Template
+from autoplay.core.templates import load_templates
+from script_kit import DEVICE_RESOLUTION
 from candy_crush_grid import (
     read_screen_and_find_candies,
     gridify_candies,
@@ -22,77 +22,6 @@ SCALE_FACTOR = 0.5
 # ------------------ Templates Names ------------------
 DIR = os.path.dirname(__file__)
 MATERIAL_DIR = os.path.join(DIR, "candy_crush_material")
-
-
-def load_prefix(prefix: str, dir: str = MATERIAL_DIR) -> list[str]:
-    """
-    Load all files with the given prefix from the MATERIAL_DIR.
-    """
-    return [f for f in os.listdir(dir) if f.startswith(prefix) and f.endswith('.png')]
-
-
-# LAUNCH_BTN = ["launch_btn.png", "launch_btn2.png"]
-# BOMB = ["bomb.png", "bomb2.png"]
-# NEXT_BTN = ["next_btn.png", "next_btn2.png"]
-# CROSS = ["cross.png", "cross2.png", "cross3.png", "cross_seasonpass.png"]
-# CONTINUE_BTN = ["continue_btn.png", "continue_btn2.png", "continue_btn3.png", "continue_btn4.png"]
-# PLAY_BTN = [f"play_btn{i}.png" if i > 1 else "play_btn.png" for i in range(1, 9)]
-# CLAIM_BTN = [f"claim_btn{i}.png" if i > 1 else "claim_btn.png" for i in range(1, 9)]
-# CLOSE_BTN = ["close_btn.png", "close_btn2.png"]
-# SKIP = ["skip.png"]
-# LETSGO_BTN = ["letsgo_btn.png"]
-# SWEET_BTN = ["sweet_btn.png", "sweet_btn2.png", "sweet_btn3.png", "sweet_btn4.png", "sweet_btn5.png",
-#              "sweet_btn6.png", "sweet_btn7.png"]
-
-# OK_BTN = ["ok_btn.png"]
-
-# # rare case
-# RARES = [
-#     "rare_start_race.png",
-#     "rare_tap_to_continue.png",
-#     "rare_tap_to_continue2.png",
-#     "rare_claim.png",
-#     "rare_close.png",
-#     "rare_sweet.png", "rare_sweet2.png",
-#     "rare_gotomap.png",
-#     "rare_letsgo.png",
-#     "rare_start.png",
-#     "rare_start2.png",
-#     "rare_start3.png",
-#     "rare_start4.png",
-#     "rare_tap_to_skip.png",
-#     "rare_play_btn.png",
-# ]
-
-# EGG = ["egg.png", "egg2.png", "egg3.png"]
-
-
-LAUNCH_BTN = load_prefix("launch_btn")
-BOMB = load_prefix("bomb")
-NEXT_BTN = load_prefix("next_btn")
-CROSS = load_prefix("cross")
-CONTINUE_BTN = load_prefix("continue_btn")
-PLAY_BTN = load_prefix("play_btn")
-CLAIM_BTN = load_prefix("claim_btn")
-CLOSE_BTN = load_prefix("close_btn")
-SKIP = load_prefix("skip")
-LETSGO_BTN = load_prefix("letsgo_btn")
-SWEET_BTN = load_prefix("sweet_btn")
-START_BTN = load_prefix("start_btn")
-OK_BTN = load_prefix("ok_btn")
-
-# rare case
-RARES = load_prefix("rare_")
-EGG = load_prefix("egg")
-
-
-# These are templates from other resolution
-DO_RESCALE = ["bomb.png", "bomb2.png", "play_btn.png", "play_btn2.png",
-              "continue_btn.png", "continue_btn2.png", "continue_btn3.png", "claim_btn4.png", "claim_btn5.png",
-              "letsgo_btn.png", "sweet_btn.png", "sweet_btn2.png", "sweet_btn3.png", "sweet_btn4.png", "ok_btn.png",
-              "close_btn.png", "close_btn2.png", "cross.png", "cross2.png", "cross3.png", "cross_seasonpass.png",
-              "rare_claim.png", "rare_sweet.png", "rare_sweet2.png", "rare_letsgo.png",
-              "rare_start.png", "rare_start2.png"]
 
 
 def getBoundary() -> None | list:
@@ -123,37 +52,6 @@ def screen_pos_to_adb_click(x: float, y: float, boundary_box):
     screen_x = (x - boundary_box[0]) / (boundary_box[2] - boundary_box[0]) * DEVICE_RESOLUTION[0]
     screen_y = (y - boundary_box[1]) / (boundary_box[3] - boundary_box[1]) * DEVICE_RESOLUTION[1]
     sk.adb_click(int(screen_x), int(screen_y))
-
-
-def read_image(filename: str) -> MatLike:
-    """ Return a resized image """
-    filepath = os.path.join(MATERIAL_DIR, filename)
-    image = cv2.imread(filepath)
-    assert image is not None, f"{filepath} not found"
-    # resize from (546, 984) to (900, 1600)
-    # if os.path.basename(file_path) not in DONT_RESCALE:
-    if os.path.basename(filepath) in DO_RESCALE:
-        new_shape = (int(image.shape[1] * 900 // 546), int(image.shape[0] * 1600 // 984))
-        image = cv2.resize(image, new_shape, interpolation=cv2.INTER_LINEAR)
-        # print(f'{os.path.basename(filepath)}, ', end='')
-    return image
-
-
-def read_template(filename: str) -> Template:
-    image = read_image(filename)
-    assert image is not None, f"{filename} not found"
-    filename_no_ext = os.path.splitext(filename)[0]
-    return Template(image, name=filename_no_ext, scale_factor=SCALE_FACTOR)
-
-
-def validate_file(*file_groups: list[str]) -> bool:
-    for file_group in file_groups:
-        for file_path in file_group:
-            # if not os.path.isfile(file_path):
-            if not os.path.isfile(os.path.join(MATERIAL_DIR, file_path)):
-                print(f'{file_path} not found')
-                return False
-    return True
 
 
 def random_eliminate_once(script_tool: sk.ScriptTool, threshold: float = 0.7) -> bool:
@@ -207,20 +105,18 @@ def main(**kwargs):
     when mode is adb, use adb screenshot and click
     when mode is pyautogui, use pyautogui screenshot and click by adb
     """
-    ingame_names = LAUNCH_BTN + BOMB
-    click_names = LETSGO_BTN + NEXT_BTN + OK_BTN + START_BTN + CONTINUE_BTN + PLAY_BTN + CLAIM_BTN + SWEET_BTN + CLOSE_BTN + SKIP + EGG
-    cross_names = CROSS
-    rare_names = RARES
-
-    # check if file exist
-    if not validate_file(ingame_names, click_names, cross_names, rare_names):
-        return
-
-    templates_ingame = [read_template(file_path) for file_path in ingame_names]
-    templates_click = [read_template(file_path) for file_path in click_names]
-    templates_cross = [read_template(file_path) for file_path in cross_names]
-    templates_rare = [read_template(file_path) for file_path in rare_names]
-    templates_launch = [read_template(file_path) for file_path in LAUNCH_BTN]
+    templates = load_templates(MATERIAL_DIR, SCALE_FACTOR)
+    templates_ingame = templates["launch_btn"] + templates["bomb"]
+    templates_click = [
+        template
+        for group in ("letsgo_btn", "next_btn", "ok_btn", "start_btn", "continue_btn", "play_btn",
+                      "claim_btn", "sweet_btn", "close_btn", "skip", "egg")
+        for template in templates[group]
+    ]
+    click_names = [template.name for template in templates_click]
+    templates_cross = templates["cross"]
+    templates_rare = templates["rare"]
+    templates_launch = templates["launch_btn"]
 
     # print(kwargs)
     mode = kwargs.get("mode", "adb")
