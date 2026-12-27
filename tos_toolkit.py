@@ -8,10 +8,12 @@ from typing import TypedDict
 
 import cv2
 
+from autoplay.config import config
 from script_kit import Box, MatLike, timeit
 
 
 POINT_TYPE = tuple[int, int]
+TOS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tos_material")
 
 
 class ScreenResolutionConfig(TypedDict, total=True):
@@ -35,7 +37,7 @@ class ScreenResolutionConfig(TypedDict, total=True):
 
 class CardScreenAnalyzer:
     MATCHING_THRESHOLD: float = 0.8
-    TOS_ASSETS_TEXTURE2D_PATH: str = R"C:\Users\User\Documents\XuanZhi9\LDPlayerSharedFolder\TOS_assets\export\Texture2D"
+    TOS_ASSETS_TEXTURE2D_PATH: str = str(config.tos_card_dir)
 
     SUPPORTED_SCREEN_SIZES: list[tuple[int, int]] = [(900, 1600)]
 
@@ -288,8 +290,8 @@ class CardScreenAnalyzer:
         x2: int = self.card_lefts[pos_index] + double_dx_dy2[0]
         y2: int = self.card_top + double_dx_dy2[1]
         image_crop2: MatLike = self.screen[y2:y2 + 20, x2:x2 + 20]
-        template_path: str = R"C:\Users\benny\Desktop\Python\script\tos_material\double_skill_avail.png"
-        img = cv2.imread(template_path, cv2.IMREAD_COLOR)
+        template_path: str = os.path.join(TOS_DIR, "double_skill_avail.png")
+        img = cv2.imread(template_path, cv2.IMREAD_UNCHANGED)  # keep alpha, used as the mask
         assert img is not None, f"Failed to load template from {template_path}"
         template: MatLike = img
         mask: MatLike = template[:, :, 3]
@@ -321,8 +323,7 @@ class CardScreenAnalyzer:
             return True, (pos[0] + x1, pos[1])
         return False, (0, 0)
 
-    # CHRONO_PATH = R"C:\Users\benny\Desktop\Python\script\tos_material\chrono_8.png"
-    CHRONO_DIR: str = R"C:\Users\benny\Desktop\Python\script\tos_material"
+    CHRONO_DIR: str = TOS_DIR
 
     def test_chrono_icon(self) -> tuple[bool, POINT_TYPE]:
         chrono_template_names: list[str] = ["chrono_4.png", "chrono_6.png", "chrono_8.png"]
@@ -415,7 +416,7 @@ if __name__ == "__main__":
     screen_image_path = R"E:\screenshot_2025-11-01_01-36-53.png"
     # [(6684, True), (10907, True), (10907, True), (11043, True), (11029, True), (11029, True)]
 
-    screen_image_path = R"C:\Users\benny\Desktop\Python\script\tos_material\screenshots\battle_terry_emilia.png"
+    screen_image_path = os.path.join(TOS_DIR, "screenshots", "battle_terry_emilia.png")
     # [(2771, True), (10857, True), (2924, False), (2092, False), (2924, True), (2771, True)]
 
     screen_image = cv2.imread(screen_image_path, cv2.IMREAD_COLOR_BGR)
@@ -432,7 +433,7 @@ if __name__ == "__main__":
     # print(analyzer.test_position_and_avail(3, 2771))
     # print(analyzer.test_position_and_avail(3, 2092))
 
-    # screen_image_path = R"C:\Users\benny\Desktop\Python\script\tos_material\screenshots\coleader_list_terry.png"
+    # screen_image_path = os.path.join(TOS_DIR, "screenshots", "coleader_list_terry.png")
     # screen_image = cv2.imread(screen_image_path, cv2.IMREAD_COLOR_BGR)
     # analyzer.set_screen(screen_image)
 

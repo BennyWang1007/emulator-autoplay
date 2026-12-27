@@ -1,0 +1,5 @@
+# Copy to config.local.toml and change what differs on this computer.
+# Every setting is optional; the defaults are in autoplay/config.py.
+
+# tos_card_dir = 'C:\path\to\TOS_assets\export\Texture2D'
+# screenshot_dir = 'E:\'

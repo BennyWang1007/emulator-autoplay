@@ -8,6 +8,7 @@ import numpy as np
 import pyautogui as pg
 
 import script_kit as sk
+from autoplay.config import config
 from script_kit import DEVICE_RESOLUTION, Template
 from candy_crush_grid import (
     read_screen_and_find_candies,
@@ -409,7 +410,7 @@ class ModeAdbHandler:
         if self.not_found_count > 0:
             # save screenshot to E:/screenshot_%Y%m%d_%H%M%S.png
             screenshot = script_tool.original_screen
-            screenshot_path = f"E:/screenshot_{time.strftime('%Y-%m-%d_%H-%M-%S')}.png"
+            screenshot_path = str(config.screenshot_dir / f"screenshot_{time.strftime('%Y-%m-%d_%H-%M-%S')}.png")
             script_tool.logger.warning(f"save screenshot to {screenshot_path}")
             cv2.imwrite(screenshot_path, screenshot)
 

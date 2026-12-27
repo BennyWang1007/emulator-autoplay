@@ -1,0 +1,32 @@
+[project]
+name = "emulator-autoplay"
+version = "0.1.0"
+description = "Screen-reading automation for mobile games running in an emulator"
+requires-python = ">=3.12"
+dependencies = [
+    "keyboard",
+    "numpy",
+    "opencv-python",
+    "pure-python-adb",
+    "pyautogui",
+    "pywin32; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+# Standalone scripts: catRNG, download_manager
+extras = ["matplotlib", "requests", "tqdm"]
+
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["autoplay*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+    "card_images: needs the exported Tower of Saviors card images (tos_card_dir)",
+]

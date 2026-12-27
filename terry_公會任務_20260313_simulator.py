@@ -56,9 +56,8 @@ def main(max_play_times: int | None = None) -> None:
 
     found_potion = False
 
-    max_play_times = 140
     if max_play_times is None:
-        max_play_times = 100
+        max_play_times = 140
     cur_play_times = 1
 
     max_potion_usage = 20

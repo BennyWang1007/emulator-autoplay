@@ -3,10 +3,7 @@
 import os
 
 import cv2
-import ddddocr
 import numpy as np
-# import pytesseract
-from PIL import Image
 
 import time
 # from script_kit import ScriptTool
@@ -15,8 +12,7 @@ import time
 
 print("battle_cat.py")
 
-ocr = ddddocr.DdddOcr(show_ad=False)
-ocr.set_ranges("0123456789/元")
+CAT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cat")
 
 # Define slot coordinates (manually determined or through a grid detection algorithm)
 
@@ -35,25 +31,33 @@ CAT_SLOTS = [(x, y, slot_width, slot_height) for x, y in CAT_LEFTUP]
 # print(slots)
 
 
-budget_num_priority = "/8069245371"
+# Digits sit in fixed-width cells, right-aligned in the cropped budget area
+BUDGET_CELL_WIDTH = 41
+BUDGET_THRESHOLD = 0.45
 
 
-def load_budget_templates():
-    """Load and preprocess templates once."""
-    names = ['slash', '8', '0', '6', '9', '2', '4', '5', '3', '7', '1']
-    templates = []
-
-    for name in names:
-        template = cv2.imread(f'cat/budget_text/{name}.png', cv2.IMREAD_GRAYSCALE)
-        # Apply threshold directly - no need for separate mask
-        _, binary_template = cv2.threshold(template, 127, 255, cv2.THRESH_BINARY)
-        templates.append(binary_template)
-
+def load_budget_templates() -> dict[str, np.ndarray]:
+    """Load the binarised glyph for each character that can appear in the budget."""
+    names = {str(digit): str(digit) for digit in range(10)} | {"/": "slash"}
+    templates = {}
+    for char, name in names.items():
+        template = cv2.imread(os.path.join(CAT_DIR, 'budget_text', f'{name}.png'), cv2.IMREAD_GRAYSCALE)
+        assert template is not None, f"Budget glyph {name}.png not found"
+        _, templates[char] = cv2.threshold(template, 127, 255, cv2.THRESH_BINARY)
     return templates
 
 
-budget_text_templates = load_budget_templates()
-idx_to_char = {i: char for i, char in enumerate(budget_num_priority)}
+BUDGET_TEMPLATES = load_budget_templates()
+
+
+def match_character(cell: np.ndarray, templates: dict[str, np.ndarray], threshold: float) -> str:
+    """Return the character that looks most like the cell, or "" if none is close enough."""
+    scores = {
+        char: cv2.matchTemplate(cell, template, cv2.TM_CCOEFF_NORMED).max()
+        for char, template in templates.items()
+    }
+    best = max(scores, key=scores.__getitem__)
+    return best if scores[best] >= threshold else ""
 
 
 def is_in_cooldown(image: np.ndarray) -> bool:
@@ -74,118 +78,34 @@ def is_in_cooldown(image: np.ndarray) -> bool:
     return bool((is_aqua | is_black).all(axis=None))
 
 
-SLOT_VALUE_TEMPLATES = {
-    # i: (cv2.imread(f'cat/slot_image/{str(i)}.png', cv2.IMREAD_GRAYSCALE) if os.path.exists(f'cat/slot_image/{str(i)}.png') else None)
-    i: (cv2.imread(f'cat/slot_image/{str(i)}.png', cv2.IMREAD_COLOR_BGR) if os.path.exists(f'cat/slot_image/{str(i)}.png') else None)
-    for i in range(10)
-}
+def yellowness(image: np.ndarray) -> np.ndarray:
+    """Grayscale image that is bright where the BGR image is yellow, like the price digits."""
+    b, g, r = cv2.split(image.astype(np.int16))
+    return np.clip(np.minimum(g, r) - b, 0, 255).astype(np.uint8)
 
 
-def get_slot_value_single_number(slot_img, idx):
-    num_img = slot_img[5:32, 8 + 21 * idx:8 + 21 * idx + 15]
-    # show the processed image
-    # cv2.imshow('num_img', num_img)
-    # cv2.waitKey(0)
-
-    # print(f"Slot {idx} number image shape: {num_img.shape}")
-    # for i, template in SLOT_VALUE_TEMPLATES.items():
-    #     print(f"Template {i} shape: {template.shape}" if template is not None else f"Template {i} is None")
-
-    sim = [cv2.matchTemplate(num_img, template, cv2.TM_CCOEFF_NORMED)[0][0] if template is not None else 0 for i, template in SLOT_VALUE_TEMPLATES.items()]
-
-    # print(f"Similarity scores: {sim}")
-    # print("Sim scores: [", end=' ')
-    # for s in sim:
-    #     print(f"{s:.2f}", end=' ')
-    # print("]")
-
-    # amplyfying the similarity difference:
-    sim = [s ** 0.5 for s in sim]
-    # print("Amplified scores: [", end=' ')
-    # for s in sim:
-    #     print(f"{s:.2f}", end=' ')
-    # print("]")
-
-    best_match = max(enumerate(sim), key=lambda x: x[1])
-    # print(f"Best match: {best_match}")
-    if best_match[1] < 0.8:
-        return "0"
-    return str(best_match[0])
+SLOT_DIGIT_THRESHOLD = 0.55
 
 
-# Function to extract and read currency value
-def get_slot_value(slot_img):
-    # Preprocess for better OCR results
-    # currency_pos = (40, 86, 92, 36)
-    slot_img = slot_img[86:122, 40:132]
-
-    result = "".join([get_slot_value_single_number(slot_img, i) for i in range(4)])
-    # print(f"Slot value: {result}")
-    return int(result) if result else 0
-
-    # check the yellow color
-    hsv = cv2.cvtColor(slot_img, cv2.COLOR_BGR2HSV)
-    mask = cv2.inRange(
-        hsv,
-        np.array([20, 100, 100], dtype=np.uint8),
-        np.array([30, 255, 255], dtype=np.uint8),
-    )
-    _, thresh = cv2.threshold(mask, 150, 255, cv2.THRESH_BINARY)
-    res = thresh
-    res = cv2.blur(thresh, (3, 3))
-    res = cv2.equalizeHist(res)
-    # res = (res > 20).astype(np.uint8) * 255
-    # res = cv2.bitwise_not(res)
-
-    # remove noise
-    kernel = np.ones((3, 3), np.uint8)
-    res = cv2.dilate(res, kernel, iterations=1)
-    res = cv2.erode(res, kernel, iterations=1)
-    res = cv2.morphologyEx(res, cv2.MORPH_CLOSE, kernel)
-    res = cv2.morphologyEx(res, cv2.MORPH_OPEN, kernel)
-
-    res = (res > 20).astype(np.uint8) * 255
-
-    # show the processed image
-    # cv2.imshow('slot_img', res)
-    # cv2.waitKey(0)
-
-    # import random
-
-    # # save the image to file
-    # cv2.imwrite(f'slot_img_{random.randint(0, 1000)}.png', res)
-
-    # text = pytesseract.image_to_string(res, config='--psm 7 -c tessedit_char_whitelist=0123456789')
-
-    # convert to Image.Image
-    res = Image.fromarray(res)
-    # text = ocr.classification(res)
-    result = ocr.classification(res, probability=True)
-    digits = []
-    for i in result['probability']:
-        digits.append(result['charsets'][i.index(max(i))])
-
-    # Extract numbers from text
-    cost = ''.join(filter(str.isdigit, digits))
-
-    # cost = "3"
-    return int(cost) if cost else 0
+def load_slot_templates() -> dict[str, np.ndarray]:
+    templates = {}
+    for digit in range(10):
+        template = cv2.imread(os.path.join(CAT_DIR, 'slot_image', f'{digit}.png'))
+        assert template is not None, f"Slot digit {digit}.png not found"
+        templates[str(digit)] = yellowness(template)
+    return templates
 
 
-def match_template_at_position(image: np.ndarray, template: np.ndarray, x: int) -> bool:
-    """Check if template matches at given position with optimized comparison."""
-    if x + template.shape[1] > image.shape[1]:
-        return False
+SLOT_VALUE_TEMPLATES = load_slot_templates()
 
-    # Extract the region of interest (ROI) from the budget image
-    roi = np.bitwise_and(image[:, x:x + template.shape[1]], template)
 
-    diff = cv2.absdiff(roi, template)
-    non_zero_count = np.count_nonzero(diff)
-    # total_pixels = np.prod(roi.shape)
-
-    # return non_zero_count / total_pixels < 0.05
-    return non_zero_count < 40
+def get_slot_value(slot_img: np.ndarray) -> int:
+    """Read the price of a slot, or 0 if there is none."""
+    price_img = yellowness(slot_img[86:122, 40:132])
+    # Four 15x27 digits, 21 px apart. The slots are not perfectly aligned, so allow 1 px around each.
+    cells = [price_img[4:33, 7 + 21 * i:24 + 21 * i] for i in range(4)]
+    digits = "".join(match_character(cell, SLOT_VALUE_TEMPLATES, SLOT_DIGIT_THRESHOLD) for cell in cells)
+    return int(digits) if digits else 0
 
 
 def get_budgets(screen: np.ndarray) -> tuple[int, int]:
@@ -196,49 +116,29 @@ def get_budgets(screen: np.ndarray) -> tuple[int, int]:
     :return: A tuple containing the budget and max budget.
     """
 
-    budget_img = screen[14:72, 1106:1552]
-    # budget_img = screen
+    return read_budget(screen[14:72, 1106:1552])
+
+
+def read_budget(budget_img: np.ndarray) -> tuple[int, int]:
+    """Read (budget, max budget) from the budget area cropped out of the screen."""
     budget_img = budget_img[8:54, :]
 
     # check the yellow color
     hsv = cv2.cvtColor(budget_img, cv2.COLOR_BGR2HSV)
     mask = cv2.inRange(hsv, np.array([20, 100, 100], dtype=np.uint8), np.array([30, 255, 255], dtype=np.uint8))
-    _, thresh = cv2.threshold(mask, 150, 255, cv2.THRESH_BINARY)
-    _, budget_img = cv2.threshold(thresh, 150, 255, cv2.THRESH_BINARY)
 
-    found_numbers: list[tuple[int, int]] = []  # (x_position, character_index)
+    text = ""
+    for right in range(mask.shape[1], 0, -BUDGET_CELL_WIDTH):
+        cell = mask[:, max(0, right - BUDGET_CELL_WIDTH):right]
+        if cell.shape[1] < max(template.shape[1] for template in BUDGET_TEMPLATES.values()):
+            break
+        char = match_character(cell, BUDGET_TEMPLATES, BUDGET_THRESHOLD)
+        if not char:
+            break
+        text = char + text
 
-    x = 0
-    min_width = min(template.shape[1] for template in budget_text_templates)
-
-    while x <= budget_img.shape[1] - min_width:
-        for i, template in enumerate(budget_text_templates):
-            if match_template_at_position(budget_img, template, x):
-                found_numbers.append((x, i))
-                x += template.shape[1]
-                break
-        else:
-            x += 1
-
-    found_numbers.sort(key=lambda x: x[0])
-    # print(f"Found numbers: {found_numbers}")
-    # for i, (x_pos, char_idx) in enumerate(found_numbers):
-    #     print(f"Found number: {idx_to_char[char_idx]} at position {x_pos}")
-
-    remove_indices = set()
-    for i in range(len(found_numbers) - 1):
-        if found_numbers[i + 1][0] - found_numbers[i][0] < 10:
-            remove_indices.add(i)
-    found_numbers = [x for idx, x in enumerate(found_numbers) if idx not in remove_indices]
-
-    number = ''.join([str(idx_to_char[i[1]]) for i in found_numbers])
-    numbers = number.split('/')
-
-    budget = int(numbers[0]) if numbers[0] else 0
-    max_budget = int(numbers[1]) if len(numbers) > 1 and numbers[1] else 0
-    # print(f"Budget: {budget}, Max budget: {max_budget}")
-
-    return budget, max_budget
+    budget, _, max_budget = text.partition("/")
+    return int(budget or 0), int(max_budget.replace("/", "") or 0)
 
 
 def get_slot_prices(screen: np.ndarray) -> list[int]:

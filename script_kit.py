@@ -18,6 +18,7 @@ from cv2.typing import MatLike
 from ppadb.client import Client as AdbClient
 from ppadb.device import Device as AdbDevice
 
+from autoplay.config import config
 from utils import Logger
 from adb_event_controller import AdbEventController
 
@@ -91,7 +92,7 @@ class Box:
             box.y1 = 0
         return box
 
-    def resrict(self, x1: int, y1: int, x2: int, y2: int) -> "Box":
+    def restrict(self, x1: int, y1: int, x2: int, y2: int) -> "Box":
         # print(
         #     f"({self.x1}, {self.y1}, {self.x2}, {self.y2}) by ({x1}, {y1}, {x2}, {y2}) -> "
         #     f"({max(self.x1, x1)}, {max(self.y1, y1)}), ({min(self.x2, x2)}, {min(self.y2, y2)})",
@@ -168,7 +169,7 @@ class ScriptTool:
         # self.is_portrait: bool = is_portrait
         self.is_portrait = self.__is_device_portrait()
         self.device_resolution: tuple[int, int] = self.__get_screen_size_from_device()
-        self.screenshot_path: str = "E:/screenshot.png"
+        self.screenshot_path: str = str(config.screenshot_dir / "screenshot.png")
         self.original_screen: MatLike
         self.screen: MatLike
         self.screen_gray: MatLike
@@ -516,7 +517,7 @@ class ScriptTool:
         x, y = self.found_pos
         if self.random_offset and self.found_size is not None:
             x += np.random.randint(-self.found_size[0] // 3, self.found_size[0] // 3)
-            y += np.random.randint(-self.found_size[1] // 3, self.found_size[0] // 3)
+            y += np.random.randint(-self.found_size[1] // 3, self.found_size[1] // 3)
             # pass
 
         self.click(x, y)
@@ -540,7 +541,7 @@ class ScriptTool:
         if scan_area is not None:
             if self.loose_area_search:
                 scan_area = scan_area.expand(104, 104)
-                scan_area = scan_area.resrict(0, 0, self.original_screen.shape[1], self.original_screen.shape[0])
+                scan_area = scan_area.restrict(0, 0, self.original_screen.shape[1], self.original_screen.shape[0])
             scan_area = scan_area.scale(self.scale_factor)
             for template in templates:
                 if scan_area.width < template.shape[1] or scan_area.height < template.shape[0]:
@@ -811,7 +812,7 @@ DEVICE_RESOLUTION = (900, 1600)
 # WINDOW_SIZE = (554, 986)  # window size when capping template
 WINDOW_SIZE = (546, 984)  # window size when capping template
 
-SCREENSHOT_PATH = "E:/screenshot.png"
+SCREENSHOT_PATH = str(config.screenshot_dir / "screenshot.png")
 
 
 def pos2adb(x, y):

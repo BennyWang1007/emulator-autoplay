@@ -1,0 +1,87 @@
+import pytest
+
+from autoplay.config import config
+from tos_toolkit import CardScreenAnalyzer
+
+FULL_TEAM = "tos/battle_terry_emilia.png"
+FULL_TEAM_IDS = [2771, 10857, 2924, 2092, 2924, 2771]
+FULL_TEAM_AVAILS = [True, True, False, False, True, True]
+
+
+@pytest.fixture
+def analyzer():
+    return CardScreenAnalyzer(screen_size=(900, 1600), dont_load_templates=True)
+
+
+@pytest.fixture(scope="module")
+def card_analyzer():
+    """An analyzer holding only the cards these tests need; loading all 5000+ is slow."""
+    if not config.tos_card_dir.is_dir():
+        pytest.skip(f"card images not found in {config.tos_card_dir}")
+    analyzer = CardScreenAnalyzer(screen_size=(900, 1600), dont_load_templates=True)
+    for card_id in {*FULL_TEAM_IDS, analyzer.name_to_id("雷姆")}:
+        path = next(config.tos_card_dir.glob(f"{card_id:04d}i.png"))
+        safezone, blur = analyzer.load_and_process_template(
+            str(path), analyzer.icon_size, analyzer.get_card_safezone_template
+        )
+        analyzer.template_safezone_cache[card_id] = safezone
+        analyzer.template_safezone_blur_cache[card_id] = blur
+    return analyzer
+
+
+@pytest.mark.card_images
+def test_identifies_team_members(card_analyzer, load_image):
+    card_analyzer.set_screen(load_image(FULL_TEAM))
+    assert card_analyzer.get_member_ids_and_avails() == list(zip(FULL_TEAM_IDS, FULL_TEAM_AVAILS))
+
+
+@pytest.mark.card_images
+def test_position_and_avail(card_analyzer, load_image):
+    card_analyzer.set_screen(load_image(FULL_TEAM))
+    terry = card_analyzer.name_to_id("terry")
+    emilia = card_analyzer.name_to_id("愛蜜莉雅與帕克")
+    assert card_analyzer.test_position_and_avail(0, terry) == (True, True)
+    assert card_analyzer.test_position_and_avail(1, emilia) == (True, True)
+    assert card_analyzer.test_position_and_avail(2, 2924) == (True, False)
+    assert card_analyzer.test_position_and_avail(0, emilia) == (False, False)
+
+
+@pytest.mark.card_images
+def test_finds_coleader(card_analyzer, load_image):
+    card_analyzer.set_screen(load_image("tos/coleader_list_terry.png"))
+    found, (x, y) = card_analyzer.test_choose_coleader("terry")
+    assert found
+    assert 0 <= x < 900 and 0 <= y < 1600
+    assert card_analyzer.test_choose_coleader("雷姆") == (False, (0, 0))
+
+
+@pytest.mark.parametrize("filename, expected", [
+    ("battle_terry_double_skills.png", (True, (2, 0))),
+    ("battle_moriarty_chrono.png", (True, (4, 0))),
+    ("battle_terry_emilia.png", (True, (2, 1))),
+    ("battle_chrono_hidden_runes.png", (True, (5, 3))),
+    ("battle_moriarty.png", (False, (-1, -1))),
+])
+def test_chrono_icon(analyzer, load_image, filename, expected):
+    analyzer.set_screen(load_image(f"tos/{filename}"))
+    assert analyzer.test_chrono_icon() == expected
+
+
+def test_double_skill_icons(analyzer, load_image):
+    analyzer.set_screen(load_image("tos/battle_terry_double_skills.png"))
+    has_icons = [all(analyzer.test_double_skill_avail(pos)) for pos in range(6)]
+    assert has_icons == [False, True, True, True, True, False]
+
+
+@pytest.mark.parametrize("start, end, grid_route", [
+    ((2, 1), (0, -1), [(2, 1), (1, 1), (0, 1), (0, 0), (0, -1)]),
+    ((5, 4), (0, 0), [(5, 4), (4, 4), (3, 4), (2, 4), (1, 4), (0, 4), (0, 3), (0, 2), (0, 1), (0, 0)]),
+    ((1, 1), (1, 1), [(1, 1)]),
+])
+def test_simple_route(analyzer, start, end, grid_route):
+    assert analyzer.gen_simple_route(start, end) == [analyzer.grid_to_coords(pos) for pos in grid_route]
+
+
+def test_grid_to_coords_returns_rune_centre(analyzer):
+    assert analyzer.grid_to_coords((0, 0)) == (75, 845)
+    assert analyzer.grid_to_coords((5, 4)) == (825, 1445)
