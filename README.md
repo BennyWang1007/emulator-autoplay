@@ -10,6 +10,8 @@ python -m autoplay tos 刷關_terry --max-plays 50   # F8 暫停／繼續，F9 �
 python -m autoplay cats battle                      # 貓戰自動出貓，F7 開關
 python -m autoplay cats expedition                  # 加碼多多探險隊
 python -m autoplay cats team                        # 顯示目前隊伍的角色、等階、價格
+python -m autoplay candy play                       # Candy Crush 自動過關
+python -m autoplay candy board                      # 顯示目前盤面與下一步
 python -m pytest                                   # 離線測試，不需要模擬器
 ```
 
@@ -28,4 +30,4 @@ python -m pytest                                   # 離線測試，不需要模
 - `coleader_filter = ["dark", "dragon"]`：清單上找不到戰友時，用這些屬性、種族篩選，再往下滑找
 - `leader`：進關前會核對隊長、技能要用的卡和戰友，不符就停止，不會進關
 - 卡圖放在 `tos_assets/`、截圖放在 `screenshots/`；要改位置就複製 `config.example.toml` 為 `config.local.toml` 再修改
-- 尚未搬移的遊戲腳本仍在根目錄，待辦事項見 [TODO.md](TODO.md)
+- 舊腳本封存在 `archive/`，待辦事項見 [TODO.md](TODO.md)

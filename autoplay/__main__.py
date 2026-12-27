@@ -5,6 +5,8 @@
     python -m autoplay cats battle                      F7: deploying cats on / off
     python -m autoplay cats expedition
     python -m autoplay cats team [screenshot.png]       show the cats, their forms and prices
+    python -m autoplay candy play
+    python -m autoplay candy board [screenshot.png]     show the board and the next move
 """
 import argparse
 from dataclasses import replace
@@ -47,20 +49,46 @@ def run_cats(args: argparse.Namespace) -> None:
 
 
 def show_team(screenshot: str | None) -> None:
-    from autoplay.core.templates import read_image
     from autoplay.games.battle_cats.battle import identify_team
     from autoplay.games.battle_cats.reader import read_money, read_slots
-    if screenshot:
-        screen = read_image(screenshot)
-    else:
-        from autoplay.core.device import DeviceShell, choose_adb_device
-        from autoplay.core.logger import Logger
-        screen = DeviceShell(choose_adb_device().serial, Logger("autoplay")).screencap()
+    screen = load_screen(screenshot)
     money = read_money(screen)
     print("Money: " + ("not visible" if money is None else f"{money[0]} / {money[1]}"))
     for index, (unit, slot) in enumerate(zip(identify_team(screen), read_slots(screen))):
         price = "cooling down" if slot.cooling_down else slot.price or "-"
         print(f"{index}: {unit or '-'}  {price}")
+
+
+def run_candy(args: argparse.Namespace) -> None:
+    if args.mode == "board":
+        show_board(args.screenshot)
+        return
+    from autoplay.config import PROJECT_ROOT
+    from autoplay.core.script_tool import ScriptTool
+    from autoplay.games.candy_crush.play import CandyCrush
+    tool = ScriptTool(scale_factor=0.5)
+    tool.set_template_logging(True, str(PROJECT_ROOT / "candy_crush_adb.log"))
+    print("F8: pause / resume, F9: exit")
+    CandyCrush(tool).run()
+
+
+def show_board(screenshot: str | None) -> None:
+    from autoplay.games.candy_crush.board import find_candies, find_move, format_board, to_grid
+    screen = load_screen(screenshot)
+    cells, _ = to_grid(find_candies(screen))
+    print(format_board(cells))
+    move = find_move(screen)
+    print("Move: " + ("none" if move is None else f"{move[0]} -> {move[1]}"))
+
+
+def load_screen(screenshot: str | None):
+    """An image, or what the emulator shows now."""
+    if screenshot:
+        from autoplay.core.templates import read_image
+        return read_image(screenshot)
+    from autoplay.core.device import DeviceShell, choose_adb_device
+    from autoplay.core.logger import Logger
+    return DeviceShell(choose_adb_device().serial, Logger("autoplay")).screencap()
 
 
 def parse_priority(text: str) -> tuple[int, ...]:
@@ -89,6 +117,13 @@ def main(argv: list[str] | None = None) -> None:
     team = modes.add_parser("team", help="show the cats, their forms and prices")
     team.add_argument("screenshot", nargs="?", help="an image; leave out to look at the emulator")
     cats.set_defaults(run=run_cats)
+
+    candy = games.add_parser("candy", help="Candy Crush Saga")
+    modes = candy.add_subparsers(dest="mode", required=True)
+    modes.add_parser("play", help="play level after level")
+    board = modes.add_parser("board", help="show the board and the next move")
+    board.add_argument("screenshot", nargs="?", help="an image; leave out to look at the emulator")
+    candy.set_defaults(run=run_candy)
 
     args = parser.parse_args(argv)
     args.run(args)

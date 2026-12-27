@@ -18,3 +18,4 @@
 | `auto_cat.py`、`battle_cat.py` | 搬到 `autoplay/games/battle_cats/`，圖片也一起搬走了 | `cats battle` |
 | `加碼多多.py` | 同上 | `cats expedition` |
 | `tos_toolkit_old.py` | 已由 `autoplay/games/tos/analyzer.py` 取代 | |
+| `candy_crush.py` | 搬到 `autoplay/games/candy_crush/`，圖片也一起搬走了；抓電腦畫面的 `pyautogui` 模式沒有搬 | `candy play` |

@@ -61,8 +61,8 @@
 - [ ] 神魔：把 `CardScreenAnalyzer.test_*` 改名，避免和測試混淆。
 - [ ] 貓戰：`cats battle`、`cats expedition` 各實跑一次（目前只用截圖驗證過）。
 - [ ] 貓戰：優先順序改成可以填角色名稱，換隊伍就不用重新數格子。
-- [ ] Candy Crush 搬到新架構，實跑後 commit。
-- [ ] 全部搬完後移除 `script_kit.py`、`utils.py`。
+- [x] Candy Crush 搬到 `autoplay/games/candy_crush/`，並移除 `script_kit.py`、`utils.py`、`core/legacy.py`。
+- [ ] Candy Crush：`candy play` 實跑一次（目前只用截圖驗證過）。
 
 ## 4. 確認單技能是否真的發動
 

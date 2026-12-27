@@ -5,7 +5,7 @@ import pytest
 from autoplay.config import PROJECT_ROOT
 from autoplay.core.templates import MANIFEST_NAME, TemplateManifest
 
-MANIFESTS = sorted([*PROJECT_ROOT.glob(f"*/{MANIFEST_NAME}"), *PROJECT_ROOT.glob(f"autoplay/games/*/assets/{MANIFEST_NAME}")])
+MANIFESTS = sorted(PROJECT_ROOT.glob(f"autoplay/games/*/assets/{MANIFEST_NAME}"))
 SCALE_FACTORS = [0.5, 1.0]
 
 
@@ -37,7 +37,7 @@ class TestProjectManifests:
 
 def test_every_game_manifest_is_checked():
     assert {path.parent.relative_to(PROJECT_ROOT).as_posix() for path in MANIFESTS} == {
-        "candy_crush_material", "autoplay/games/battle_cats/assets", "autoplay/games/tos/assets",
+        "autoplay/games/battle_cats/assets", "autoplay/games/candy_crush/assets", "autoplay/games/tos/assets",
     }
 
 

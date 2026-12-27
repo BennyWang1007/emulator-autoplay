@@ -1,6 +1,8 @@
 import cv2
 
-from script_kit import ScriptTool, MatLike
+from cv2.typing import MatLike
+
+from autoplay.core.script_tool import ScriptTool
 
 
 def tranform_screenshot(screenshot: MatLike) -> MatLike:

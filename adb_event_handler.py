@@ -2,7 +2,9 @@ import threading
 import time
 import subprocess
 
-from script_kit import AdbDevice, ScriptTool
+from ppadb.device import Device as AdbDevice
+
+from autoplay.core.script_tool import ScriptTool
 
 
 class EventDefine:
