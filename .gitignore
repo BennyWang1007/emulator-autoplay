@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.pytest_cache/
+.venv/
+
+# Machine-specific settings (see config.example.toml)
+config.local.toml
+
+# Generated output
+*.log
+*.class
+*.exe
+/output/
+/output.png
+
+# Raw screenshots stay local; the ones tests need live in tests/fixtures/
+screenshot/
+screenshots/
+cat/budget_text/Screenshot_*.png
