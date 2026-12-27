@@ -6,6 +6,7 @@
 |---|---|---|
 | `神魔terry.py` | template `terry`、`use_max_potion`、`confirm_card_clicked` 不存在；座標是三星手機的 | `刷關_terry` |
 | `神魔公會任務.py` | template `coleader_moriarty`、`use_max_potion`、`confirm_card_clicked`、`terry_activated` 不存在 | 無（莫里亞蒂隊） |
+| `terry_auto_play.py` | 2026-12-27 `刷關_terry` 實跑 2 場通過後封存；搬到這裡後 import 路徑已失效 | `刷關_terry` |
 | `terry_auto_play_2.py` | 寫法與現在的 `Template` 不相容 | `刷關_terry` |
 | `terry_auto_play_samsung.py` | 缺 `for_samsung/` 圖檔 | `刷關_terry` |
 | `terry_公會任務_0905.py`、`terry_公會任務_1225.py` | 缺 `for_samsung/` 圖檔 | `公會任務_terry` |
