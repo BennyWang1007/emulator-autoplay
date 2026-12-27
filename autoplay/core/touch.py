@@ -237,7 +237,7 @@ sendevent /dev/input/event2 0 0 0;
 
 
 if __name__ == "__main__":
-    from script_kit import ScriptTool
+    from autoplay.core.script_tool import ScriptTool
 
     x0, y0 = 0, 770
     rune_size = 150

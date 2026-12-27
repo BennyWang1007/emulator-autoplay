@@ -14,8 +14,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest"]
-# Standalone scripts: catRNG, download_manager
-extras = ["matplotlib", "requests", "tqdm"]
+# catRNG only
+extras = ["matplotlib", "tqdm"]
 
 [build-system]
 requires = ["setuptools"]

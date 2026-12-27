@@ -10,10 +10,8 @@ config.local.toml
 
 # Generated output
 *.log
-*.class
 *.exe
 /output/
-/output.png
 
 # Raw screenshots stay local; the ones tests need live in tests/fixtures/
 screenshot/
