@@ -8,7 +8,7 @@ from script_kit import ScriptTool, Box
 # sys.path.append('tos_auto_play')
 from utils import Logger
 from script_kit import Template
-from topmost_window import TopMostWindow
+from autoplay.core.window import TopMostWindow
 from tos_toolkit import CardScreenAnalyzer
 
 

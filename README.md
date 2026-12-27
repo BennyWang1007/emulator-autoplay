@@ -11,5 +11,12 @@ python -m pytest                                   # 離線測試，不需要模
 - `autoplay/core/`：所有遊戲共用的截圖、辨識、點擊與主迴圈
 - `autoplay/games/<遊戲>/`：各遊戲的規則、圖片（`assets/templates.toml`）與設定檔（`profiles/`）
 - 設定檔命名：`<關卡類型>_<隊伍>.toml`，同關卡同隊伍有多個版本時才加日期
+- 技能設定：`choose` 是點頭像後要選的方塊，直接發動的技能不用填
+
+  | | `"top"` | `"bottom"` |
+  |---|---|---|
+  | 雙技能 | 技能一 | 技能二 |
+  | 合體技 | 合體技 | 技能一 |
+
 - 本機路徑：複製 `config.example.toml` 為 `config.local.toml` 再修改
 - 尚未搬移的遊戲腳本仍在根目錄，待辦事項見 [TODO.md](TODO.md)

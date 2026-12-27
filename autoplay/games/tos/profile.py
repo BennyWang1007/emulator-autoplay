@@ -10,29 +10,54 @@ from autoplay.games.tos import PROFILE_DIR
 class Skill:
     slot: int           # position in the team, 0 is the leader
     card: str           # a name in CardScreenAnalyzer.NAME_TO_ID
+    # Which box to pick when tapping the card opens a menu; leave out if the skill starts at once.
+    #   double skill:    "top" is skill 1, "bottom" is skill 2
+    #   combined skill:  "top" is the combined skill, "bottom" is skill 1
+    choose: str = ""
+    # Screen positions to tap afterwards, for skills that ask to pick runes
+    taps: tuple[tuple[int, int], ...] = ()
     wait: float = 1.0   # seconds for the skill animation
+
+    def __post_init__(self) -> None:
+        if self.choose not in ("", "top", "bottom"):
+            raise ValueError(f'{self.card}: choose must be "top" or "bottom", not {self.choose!r}')
 
 
 @dataclass(frozen=True)
 class Profile:
     name: str
-    coleader: str
-    max_plays: int
-    max_potions: int
-    # Template names, most preferred first
-    potions: tuple[str, ...]
+    coleader: str       # a name in CardScreenAnalyzer.NAME_TO_ID
+    # Used one after another, starting over after the last. Each waits until its card is ready.
     skills: tuple[Skill, ...] = ()
-    # False: use each skill once per battle, in order. True: use any skill whenever it is ready
-    repeat_skills: bool = False
+    max_plays: int = 100
+    max_potions: int = 20
+    # Template names, most preferred first
+    potions: tuple[str, ...] = ("stamina_potion_100", "stamina_potion_50", "stamina_potion_max")
+    battle_start_wait: float = 5.0
+
+    # ---- Raids only ----
     # Rune positions (column, row) to drag through on every turn
     rune_move: tuple[tuple[int, int], ...] = ()
     # Templates of the level to enter from the map
     level_names: tuple[str, ...] = ()
-    battle_start_wait: float = 5.0
+    # Drag the chrono icon from the board to the leader before using skills
+    chrono_to_leader: bool = False
+    # Show the emulator and pause when the next skill stays unavailable
+    pause_when_stuck: bool = False
 
 
 def available_profiles() -> list[str]:
     return sorted(path.stem for path in PROFILE_DIR.glob("*.toml"))
+
+
+def _to_tuples(value):
+    return tuple(map(_to_tuples, value)) if isinstance(value, list) else value
+
+
+def _build(cls, data: dict, where: str):
+    if unknown := data.keys() - {field.name for field in fields(cls)}:
+        raise ValueError(f"{where}: unknown setting {', '.join(sorted(unknown))}")
+    return cls(**{key: _to_tuples(value) for key, value in data.items()})
 
 
 def load_profile(name: str, directory: Path = PROFILE_DIR) -> Profile:
@@ -41,10 +66,5 @@ def load_profile(name: str, directory: Path = PROFILE_DIR) -> Profile:
         raise ValueError(f"No profile {name!r}. Available: {', '.join(available_profiles())}")
     with path.open("rb") as f:
         data = tomllib.load(f)
-    if unknown := data.keys() - {field.name for field in fields(Profile)}:
-        raise ValueError(f"{path}: unknown setting {', '.join(sorted(unknown))}")
-    data["skills"] = tuple(Skill(**skill) for skill in data.get("skills", ()))
-    data["rune_move"] = tuple(tuple(position) for position in data.get("rune_move", ()))
-    for key in ("potions", "level_names"):
-        data[key] = tuple(data.get(key, ()))
-    return Profile(name=name, **data)
+    data["skills"] = [_build(Skill, skill, str(path)) for skill in data.get("skills", ())]
+    return _build(Profile, {"name": name, **data}, str(path))

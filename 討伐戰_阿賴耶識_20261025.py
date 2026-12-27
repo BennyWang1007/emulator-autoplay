@@ -6,7 +6,7 @@ from script_kit import ScriptTool, DEBUG_LEVEL_INFO, DEBUG_LEVEL_DEBUG
 
 from utils import Logger
 # from script_kit import Template
-from topmost_window import TopMostWindow
+from autoplay.core.window import TopMostWindow
 
 from tos_toolkit import CardScreenAnalyzer
 from tos_templates import load_templates

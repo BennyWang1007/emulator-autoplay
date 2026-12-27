@@ -1,7 +1,5 @@
 # Joint raid. Needs one rune move per turn to keep the battle going.
 coleader = "阿賴耶識"
-max_plays = 100
-max_potions = 20
 potions = ["spirit_potion"]
 level_names = ["joint_operation_level_name_inner", "joint_operation_level_name_outer"]
 rune_move = [[0, 0], [0, 1]]

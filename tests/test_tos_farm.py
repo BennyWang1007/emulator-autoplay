@@ -7,10 +7,11 @@ from autoplay.core.templates import TemplateManifest
 from autoplay.games.tos import ASSET_DIR
 from autoplay.games.tos.analyzer import CardScreenAnalyzer
 from autoplay.games.tos.farm import EMPTY_COLEADER_SLOTS, POPUPS, START_BUTTONS, Farm
-from autoplay.games.tos.profile import available_profiles, load_profile
+from autoplay.games.tos.profile import Profile, Skill, available_profiles, load_profile
 from test_runner import FakeTool
 
 RAID, GUILD, TERRY = "討伐戰_阿賴耶識", "公會任務_terry", "刷關_terry"
+MORIARTY = "討伐戰_莫里亞蒂"
 
 BATTLE = "tos/battle_moriarty.png"
 PREPARE = "tos/prepare_moriarty.png"
@@ -19,6 +20,9 @@ NO_COLEADER = "tos/prepare_no_coleader.png"
 NO_COLEADER_OLD_UI = "tos/prepare_no_coleader_2024.png"
 CONFIRM_COLEADER = "tos/confirm_coleader.png"
 NO_STAMINA = "tos/no_stamina.png"
+COLEADER_LIST = "tos/coleader_list_terry.png"
+SKILL_MENU = "tos/skill_menu.png"
+SKILL_MENU_TALL = "tos/skill_menu_tall.png"
 BATTLE_END = "tos/battle_end.png"
 
 START = (740, 1480)
@@ -27,11 +31,15 @@ MOVE = ("move", (75, 845), (75, 995))
 
 
 class FakeAnalyzer(CardScreenAnalyzer):
-    """No card images needed: the test says which (slot, card) are ready."""
+    """No card images needed: the test says which (slot, card) are ready, and which double skills."""
 
     def __init__(self):
         super().__init__((900, 1600), dont_load_templates=True)
         self.ready = set()
+        self.double_skills = (False, False)
+
+    def test_double_skill_avail(self, pos_index):
+        return self.double_skills
 
     def test_position_and_avail(self, pos_index, card_id):
         ready = (pos_index, card_id) in self.ready
@@ -51,11 +59,13 @@ class FarmTool(FakeTool):
 
 @pytest.fixture
 def play(load_image):
-    def play(profile, *screens, ready=(), **overrides):
+    def play(profile, *screens, ready=(), double_skills=(False, False), **overrides):
+        profile = load_profile(profile) if isinstance(profile, str) else profile
         tool = FarmTool(load_image(BATTLE) * 0 if screen is None else load_image(screen) for screen in screens)
         analyzer = FakeAnalyzer()
         analyzer.ready = {(slot, analyzer.name_to_id(card)) for slot, card in ready}
-        farm = Farm(tool, replace(load_profile(profile), **overrides), analyzer, sleep=lambda seconds: None)
+        analyzer.double_skills = double_skills
+        farm = Farm(tool, replace(profile, **overrides), analyzer, sleep=lambda seconds: None)
         farm.run()
         return farm, tool
     return play
@@ -109,10 +119,16 @@ def test_start_button_that_needs_a_second_click_is_one_battle(play):
     assert farm.plays == 1
 
 
-def test_guild_skills_are_used_once_in_order(play):
+def test_skills_are_used_in_order_then_start_over(play):
     team = [(0, "terry"), (1, "三重詠唱‧ 洛伊德"), (2, "祈愛的聖女・艾莉亞")]
-    _, tool = play(GUILD, None, None, None, None, PREPARE, None, ready=team)
-    assert tool.clicks == [(375, 695), (225, 695), (75, 695), START, (375, 695)]
+    _, tool = play(GUILD, None, None, None, None, ready=team)
+    assert tool.clicks == [(375, 695), (225, 695), (75, 695), (375, 695)]
+
+
+def test_new_battle_starts_with_the_first_skill(play):
+    farm, tool = play(GUILD, None, PREPARE, ready=[(2, "祈愛的聖女・艾莉亞")])
+    assert tool.clicks == [(375, 695), START]
+    assert farm.next_skill == 0
 
 
 def test_terry_skill_is_used_whenever_ready(play):
@@ -120,7 +136,75 @@ def test_terry_skill_is_used_whenever_ready(play):
     assert tool.clicks == [(75, 695), (75, 695)]
 
 
-@pytest.mark.parametrize("profile, row", [(GUILD, (380, 832)), (TERRY, (380, 688))])
+@pytest.mark.parametrize("menu, choose, box, confirm", [
+    (SKILL_MENU, "top", (450, 606), (280, 1196)),
+    (SKILL_MENU, "bottom", (450, 926), (280, 1196)),
+    (SKILL_MENU_TALL, "top", (450, 634), (280, 1224)),
+    (SKILL_MENU_TALL, "bottom", (450, 954), (280, 1224)),
+])
+def test_skill_menu(play, menu, choose, box, confirm):
+    profile = Profile("test", "terry", skills=(Skill(1, "terry", choose=choose, taps=((10, 20), (30, 40))),))
+    _, tool = play(profile, None, menu, ready=[(1, "terry")])
+    assert tool.clicks == [(225, 695), box, confirm, (10, 20), (30, 40)]
+
+
+def test_skill_is_retried_when_its_menu_does_not_open(play):
+    profile = Profile("test", "terry", skills=(Skill(1, "terry", choose="top"), Skill(2, "terry")))
+    farm, tool = play(profile, None, None, None, SKILL_MENU, ready=[(1, "terry"), (2, "terry")])
+    assert tool.clicks == [(225, 695), (225, 695), (450, 606), (280, 1196)]
+    assert farm.next_skill == 1
+
+
+@pytest.mark.parametrize("choose, icons, used", [
+    ("top", (True, False), True),
+    ("bottom", (True, False), False),
+    ("bottom", (False, True), True),
+    ("bottom", (False, False), True),       # no icons on this card, so go by the card itself
+    ("", (False, True), True),
+])
+def test_double_skill_waits_for_the_chosen_skill(play, choose, icons, used):
+    profile = Profile("test", "terry", skills=(Skill(1, "terry", choose=choose),))
+    farm, tool = play(profile, None, SKILL_MENU, ready=[(1, "terry")], double_skills=icons)
+    assert bool(tool.clicks) == used
+
+
+def test_choose_must_be_top_or_bottom():
+    with pytest.raises(ValueError, match="choose must be"):
+        Skill(0, "terry", choose="left")
+
+
+def test_moriarty_plays_the_opening_then_hands_over(play, monkeypatch):
+    shown = []
+    monkeypatch.setattr("autoplay.games.tos.farm.show_emulator", lambda: shown.append(1))
+    monkeypatch.setattr(FarmTool, "pause", lambda self: setattr(self, "quit", True), raising=False)
+    # chrono on the board, moved to the leader, then the first skill, then nothing is ready
+    farm, tool = play(MORIARTY, "tos/battle_moriarty_chrono.png", BATTLE, BATTLE, SKILL_MENU, *[BATTLE] * 7,
+                      ready=[(4, "第七王子‧ 洛伊德")])
+    route = [farm.analyzer.grid_to_coords(pos) for pos in ((4, 0), (3, 0), (2, 0), (1, 0), (0, 0), (0, -1))]
+    assert tool.clicks == [("move", *route), (675, 695), (450, 606), (280, 1196), *[(450, 670)] * 3]
+    assert shown == [1]
+    assert len(tool.screens) == 2
+
+
+@pytest.fixture
+def card_analyzer():
+    from autoplay.config import config
+    if not config.tos_card_dir.is_dir():
+        pytest.skip(f"card images not found in {config.tos_card_dir}")
+    analyzer = CardScreenAnalyzer((900, 1600), dont_load_templates=True)
+    analyzer.load_cards(["terry"])
+    return analyzer
+
+
+@pytest.mark.card_images
+def test_coleader_is_found_by_card(load_image, card_analyzer):
+    # The last screen shows terry too, as the leader: start the battle instead of tapping him
+    tool = FarmTool(map(load_image, [COLEADER_LIST, CONFIRM_COLEADER, PREPARE_NEW_UI]))
+    Farm(tool, load_profile(TERRY), card_analyzer, sleep=lambda seconds: None).run()
+    assert tool.clicks == [(101, 775), (564, 1068), (740, 1512)]
+
+
+@pytest.mark.parametrize("profile, row", [(GUILD, (450, 832)), (TERRY, (450, 688))])
 def test_potion_is_chosen_then_confirmed(play, profile, row):
     farm, tool = play(profile, NO_STAMINA, NO_STAMINA)
     assert tool.clicks == [row, (280, 1374)]
@@ -128,18 +212,13 @@ def test_potion_is_chosen_then_confirmed(play, profile, row):
 
 
 def test_never_uses_more_potions_than_allowed(play):
-    farm, tool = play(TERRY, NO_STAMINA, NO_STAMINA, NO_STAMINA, NO_STAMINA, max_potions=1)
+    farm, tool = play(TERRY, *[NO_STAMINA] * 4, max_potions=1)
     assert len(tool.clicks) == 2
     assert len(tool.screens) == 1
 
 
 @pytest.mark.card_images
-def test_loads_only_the_cards_it_needs():
-    from autoplay.config import config
-    if not config.tos_card_dir.is_dir():
-        pytest.skip(f"card images not found in {config.tos_card_dir}")
-    analyzer = CardScreenAnalyzer((900, 1600), dont_load_templates=True)
-    analyzer.load_cards(["terry", "阿賴耶識"])
-    assert analyzer.template_safezone_cache.keys() == {2771, 11128}
+def test_loads_only_the_cards_it_needs(card_analyzer):
+    assert card_analyzer.template_safezone_cache.keys() == {2771}
     with pytest.raises(ValueError, match="Unknown card"):
-        analyzer.load_cards(["nobody"])
+        card_analyzer.load_cards(["nobody"])

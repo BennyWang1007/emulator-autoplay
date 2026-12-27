@@ -1,0 +1,39 @@
+# Raid that plays the opening, then pauses for you to move the runes yourself (F8 to continue).
+coleader = "第七王子‧ 洛伊德"
+potions = ["stamina_potion_max", "stamina_potion_100", "stamina_potion_50"]
+battle_start_wait = 10
+chrono_to_leader = true
+pause_when_stuck = true
+
+[[skills]]
+slot = 4
+card = "第七王子‧ 洛伊德"
+choose = "top"
+taps = [[450, 670], [450, 670], [450, 670]]     # pick the heart rune three times
+
+[[skills]]
+slot = 3
+card = "三重詠唱‧ 洛伊德"
+wait = 3
+
+[[skills]]
+slot = 4
+card = "第七王子‧ 洛伊德"
+choose = "bottom"
+
+[[skills]]
+slot = 5
+card = "第七王子‧ 洛伊德"
+choose = "bottom"
+
+[[skills]]
+slot = 1
+card = "川尻浩作"
+choose = "bottom"
+taps = [[825, 1445], [825, 1445], [825, 1445]]
+
+[[skills]]
+slot = 2
+card = "川尻浩作"
+choose = "bottom"
+taps = [[825, 1445], [825, 1445], [825, 1445]]

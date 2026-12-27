@@ -1,12 +1,7 @@
 # Any level the leader terry clears alone with his skill.
 coleader = "terry"
 max_plays = 140
-max_potions = 20
-potions = ["stamina_potion_100", "stamina_potion_50", "stamina_potion_max"]
-battle_start_wait = 5
-repeat_skills = true
 
 [[skills]]
 slot = 0
 card = "terry"
-wait = 1

@@ -9,4 +9,7 @@
 | `terry_auto_play_2.py` | 寫法與現在的 `Template` 不相容 | `刷關_terry` |
 | `terry_auto_play_samsung.py` | 缺 `for_samsung/` 圖檔 | `刷關_terry` |
 | `terry_公會任務_0905.py`、`terry_公會任務_1225.py` | 缺 `for_samsung/` 圖檔 | `公會任務_terry` |
+| `terry_公會任務_20251227_simulator.py`、`terry_公會任務_20260313_simulator.py` | 認不出 2026 年 9 月改版後的戰友空格 | `公會任務_terry` |
+| `terry_公會任務_20251005_simulator.py` | 同上；愛蜜莉雅隊，技能要選第二個（`choose = "bottom"`） | 無 |
+| `terry_auto_play_simulator_20260301.py` | 同上 | `刷關_terry` |
 | `tos_toolkit_old.py` | 已由 `autoplay/games/tos/analyzer.py` 取代 | |
