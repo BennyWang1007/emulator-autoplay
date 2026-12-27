@@ -527,3 +527,13 @@ def test_other_screens_are_not_an_unfinished_raid(load_image, screen):
     farm = Farm(tool, load_profile(SLIFER), FakeAnalyzer())
     tool.set_screen(load_image(screen))
     assert not tool.find_template_from_screen(farm.templates["raid_challenge"])
+
+
+def test_pauses_when_the_bag_is_full(play, monkeypatch):
+    shown = []
+    monkeypatch.setattr("autoplay.games.tos.farm.show_emulator", lambda: shown.append(1))
+    monkeypatch.setattr(FarmTool, "pause", lambda self: setattr(self, "quit", True), raising=False)
+    _, tool = play(SLIFER, "tos/raid_bag_full.png", None)
+    assert shown == [1]
+    assert tool.clicks == []        # its confirm button leads to the shop
+    assert len(tool.screens) == 1

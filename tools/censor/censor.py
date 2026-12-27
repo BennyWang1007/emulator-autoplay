@@ -49,6 +49,8 @@ RULES = {
                     + [(228, 1408, 365, 1450)],     # the next name, cut off by the menu
     "raid_log_ready": [(100, 495, 800, 550), (100, 590, 800, 935)],
     "raid_log_waiting": [(100, 450, 800, 508), (100, 545, 800, 895)],
+    # How full the bag is
+    "bag": [(330, 645, 570, 715)],
     # Not enough stamina: this window reaches the top, and shows how many stones and potions are left
     "stock": [(0, 0, 900, 85), (0, 85, 50, 188), (850, 85, 900, 188), (560, 252, 775, 297), (270, 1262, 768, 1300)]
              + [(270, y, 768, y + 60) for y in range(380, 1116, 147)],
@@ -97,6 +99,7 @@ IMAGES = {
     "raid_rewards_empty.png": ["profile", "stamina"],
     "raid_rewards_list.png": ["profile", "stamina", "raid_rewards"],
     # Raids, with a window in front of a blurred screen
+    "raid_bag_full.png": ["profile", "bag"],
     "raid_rewards_full.png": ["profile"],
     "raid_rewards_received.png": ["profile"],
     "raid_spirit_recovered.png": ["profile"],

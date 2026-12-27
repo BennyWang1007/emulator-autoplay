@@ -103,6 +103,10 @@ search = "column"
 position = [384, 856]
 search = { pad = 60 }
 
+[templates.raid_bag_full]
+position = [350, 384]
+search = "column"
+
 # The window of a raid that was entered before but not finished
 [templates.raid_challenge]
 position = [214, 998]

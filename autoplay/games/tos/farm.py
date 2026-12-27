@@ -102,6 +102,8 @@ class Farm:
             rules += [
                 Rule("wait for raid", lambda: True, lambda: None, wait=2, when=lambda: self.clock() < self.raid_retry_at),
                 Rule("unfinished raid", self._find("raid_challenge"), self._challenge_raid, wait=1.5),
+                # Its confirm button leads to the shop, and only the user can decide which cards to sell
+                Rule("bag full", self._find("raid_bag_full"), lambda: self._hand_over("The bag is full")),
                 Rule("go to rewards", self._find("raid_go_to_rewards"), wait=1),
                 Rule("rewards received", self._rewards_received, self.tool.click_found, wait=1),
                 Rule("leave rewards", self._find("raid_no_rewards"), lambda: self.tool.click_unscaled(*BACK_BUTTON)),
@@ -247,9 +249,13 @@ class Farm:
         self.stuck_screens += 1
         if self.stuck_screens >= STUCK_SCREENS:
             self.stuck_screens = 0
-            self.logger.warning("No skill ready, over to you. Press F8 to continue")
-            show_emulator()
-            self.tool.pause()
+            self._hand_over("No skill ready")
+
+    def _hand_over(self, reason: str) -> None:
+        """Something only the user can solve: show the emulator and wait."""
+        self.logger.warning(f"{reason}, over to you. Press F8 to continue")
+        show_emulator()
+        self.tool.pause()
 
     def _start_battle(self) -> None:
         # Some battles end without a "play again" screen, so also count one when the next is about to start
