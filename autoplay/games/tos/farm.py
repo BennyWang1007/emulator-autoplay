@@ -35,6 +35,8 @@ BACK_BUTTON = (89, 245)
 RAID_WINDOW_BACK_X = 616
 # An unfinished raid opens again after 3 minutes, or when somebody else is done with it
 RAID_RETRY_SECONDS = 240
+RAID_REFRESH_SECONDS = 10   # after that, look this often
+RAID_WAIT_LIMIT = 600       # ... and ask the user when it is still closed this long after the first look
 RAID_DEFEATS = 3            # how many times in a row to lose a raid before asking the user
 # Skill menus differ in height, but the boxes are always this far above the confirm button
 SKILL_BOX_ABOVE_CONFIRM = {"top": 590, "bottom": 270}
@@ -63,6 +65,8 @@ class Farm:
         self.sleep = sleep
         self.clock = clock
         self.raid_retry_at = 0.0
+        self.raid_wait_started: float | None = None
+        self.raid_outdated = False      # the raid screen still shows the state from before the wait
         self.logger = Logger("tos")
         self.templates = load_templates(ASSET_DIR, tool.scale_factor)
         if analyzer is None:
@@ -82,6 +86,7 @@ class Farm:
     def _new_battle(self, started: bool) -> None:
         self.battle_started = started   # a battle was started and not counted yet
         self.seen_battle = False        # ... and its battle screen was seen
+        self.lost = False               # ... and it was lost
         self.next_skill = 0
         self.card_slots: dict[str, list[int]] = {}
         self.chrono_moved = False
@@ -118,6 +123,9 @@ class Farm:
         if profile.level_names:
             rules += [
                 Rule("wait for raid", lambda: True, lambda: None, wait=2, when=lambda: self.clock() < self.raid_retry_at),
+                # The game only looks up the state of the raids when their screen is opened, so leave it and come back
+                Rule("refresh raids", self._find(*profile.level_names), lambda: self.tool.click_unscaled(*BACK_BUTTON), wait=2,
+                     when=lambda: self.raid_outdated),
                 Rule("unfinished raid", self._find("raid_challenge"), self._challenge_raid, wait=1.5),
                 # Its confirm button leads to the shop, and only the user can decide which cards to sell
                 Rule("bag full", self._find("raid_bag_full"), lambda: self._hand_over("The bag is full")),
@@ -147,7 +155,7 @@ class Farm:
                 # From the main screen, where the game starts, to the raids
                 Rule("go to ruins", self._find("route_castle"), lambda: self.tool.click_unscaled(*CASTLE), wait=2),
                 Rule("go to events", self._find("route_events_tab"), wait=2),
-                Rule("go to raids", self._find("route_raid"), wait=2),
+                Rule("go to raids", self._find("route_raid"), self._open_raids, wait=2),
             ]
         return rules
 
@@ -337,8 +345,8 @@ class Farm:
                 and self.tool.find_template_from_screen(self.templates["login_confirm"]))
 
     def _leave_lost_raid(self) -> None:
-        if self.battle_started:
-            self.battle_started = False         # not a finished play
+        if not self.lost:
+            self.lost = True
             self.defeats += 1
             if self.defeats >= RAID_DEFEATS:
                 self.defeats = 0
@@ -347,8 +355,10 @@ class Farm:
         self.tool.click_found()
 
     def _count_play(self) -> None:
+        # A lost raid counts too, on purpose: it costs as much spirit, and the plays are chosen to use up all of it
         self.plays += 1
-        self.defeats = 0
+        if not self.lost:
+            self.defeats = 0
         self.battle_started = False
 
     def _reached_max_plays(self) -> bool:
@@ -363,11 +373,24 @@ class Farm:
         x, y = self.tool.get_found_pos_unscaled()
         blue, _, red = self.tool.original_screen[y - 25:y + 25, x - 100:x + 100].reshape(-1, 3).mean(axis=0)
         if blue - red > 40:
+            self.raid_wait_started = None
             self.tool.click_unscaled(x, y)
             return
-        self.logger.info(f"The raid cannot be entered yet, trying again in {RAID_RETRY_SECONDS} seconds")
         self.tool.click_unscaled(RAID_WINDOW_BACK_X, y)
-        self.raid_retry_at = self.clock() + RAID_RETRY_SECONDS
+        self.raid_outdated = True
+        now, seconds = self.clock(), RAID_REFRESH_SECONDS
+        if self.raid_wait_started is None:
+            self.raid_wait_started, seconds = now, RAID_RETRY_SECONDS
+        elif now - self.raid_wait_started >= RAID_WAIT_LIMIT:
+            self.raid_wait_started = None
+            self._hand_over(f"The raid is still closed after {RAID_WAIT_LIMIT} seconds")
+            return
+        self.logger.info(f"The raid cannot be entered yet, trying again in {seconds} seconds")
+        self.raid_retry_at = now + seconds
+
+    def _open_raids(self) -> None:
+        self.tool.click_found()
+        self.raid_outdated = False
 
     def _rewards_received(self) -> bool:
         """The list of new rewards is shown; its confirm button appears once all are revealed."""

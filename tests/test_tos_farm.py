@@ -509,7 +509,7 @@ def test_challenges_an_unfinished_raid(play):
 
 def test_waits_until_an_unfinished_raid_opens_again(load_image):
     now = [0.0]
-    screens = [UNFINISHED_WAITING, *[UNFINISHED_HOME] * 8]
+    screens = [UNFINISHED_WAITING, *[UNFINISHED_HOME] * 5, "tos/route_events.png", UNFINISHED_HOME]
     tool = FarmTool(map(load_image, screens))
     farm = Farm(tool, load_profile(SLIFER), FakeAnalyzer(), sleep=lambda seconds: None, clock=lambda: now[0])
     farm.runner.step()
@@ -518,8 +518,35 @@ def test_waits_until_an_unfinished_raid_opens_again(load_image):
         farm.runner.step()
     assert len(tool.clicks) == 1
     now[0] = 241
-    farm.runner.step()
-    assert len(tool.clicks) == 2                    # opens the raid again
+    for _ in range(4):
+        farm.runner.step()
+    # Back, once more because nothing happened, then the raids on the list of events, and only then the raid
+    near(tool.clicks[1:4], [(89, 245), (89, 245), (441, 614)])
+    assert abs(tool.clicks[4][1] - 1064) <= 4
+    assert len(tool.clicks) == 5
+
+
+def test_looks_every_ten_seconds_after_the_wait_and_then_asks_the_user(load_image, monkeypatch):
+    now, shown, looks = [0.0], [], []
+    monkeypatch.setattr("autoplay.games.tos.farm.show_emulator", lambda: shown.append(now[0]))
+    monkeypatch.setattr(FarmTool, "pause", lambda self: None, raising=False)
+    tool = FarmTool()
+    farm = Farm(tool, load_profile(SLIFER), FakeAnalyzer(), sleep=lambda seconds: None, clock=lambda: now[0])
+    tool.set_screen(load_image(UNFINISHED_WAITING))
+    while not shown:
+        assert tool.find_template_from_screen(farm.templates["raid_challenge"])
+        looks.append(now[0])
+        farm._challenge_raid()
+        assert farm.raid_outdated
+        now[0] = max(now[0], farm.raid_retry_at)
+    assert looks[:4] == [0, 240, 250, 260]
+    assert shown == [600]
+
+    tool.set_screen(load_image(UNFINISHED_READY))       # open again: the next wait starts from the beginning
+    farm.raid_wait_started = 0.0
+    assert tool.find_template_from_screen(farm.templates["raid_challenge"])
+    farm._challenge_raid()
+    assert farm.raid_wait_started is None
 
 
 @pytest.mark.parametrize("screen", [RAID_HOME, RAID_CREATE, PREPARE_SLIFER, NO_STAMINA, "tos/raid_rewards_full.png"])
@@ -570,7 +597,7 @@ def test_leaves_a_lost_raid_and_waits(play, profile):
     farm, tool = play(profile, PREPARE, "tos/game_over_raid.png", "tos/raid_defeated.png",
                       UNFINISHED_HOME, UNFINISHED_WAITING)
     near([tool.clicks[1], tool.clicks[2], tool.clicks[4]], [(451, 861), (152, 1463), (616, 1062)])
-    assert farm.plays == 0
+    assert farm.plays == 1                          # it cost spirit as well
     assert farm.raid_retry_at > farm.clock()
 
 
@@ -578,10 +605,17 @@ def test_hands_over_after_losing_three_raids_in_a_row(play, monkeypatch):
     shown = []
     monkeypatch.setattr("autoplay.games.tos.farm.show_emulator", lambda: shown.append(1))
     monkeypatch.setattr(FarmTool, "pause", lambda self: None, raising=False)
-    farm, tool = play(SLIFER, *[PREPARE, "tos/game_over_raid.png"] * 3)
+    farm, tool = play(SLIFER, *[PREPARE, "tos/game_over_raid.png", "tos/raid_defeated.png"] * 2,
+                      PREPARE, "tos/game_over_raid.png")
     assert shown == [1]
-    assert len(tool.clicks) == 5                    # three starts, but only two of the windows
-    assert farm.plays == 0
+    assert len(tool.clicks) == 7                    # the last window is left to the user
+    assert farm.plays == 2
+
+
+def test_stops_after_the_last_play_even_when_it_is_lost(play):
+    farm, tool = play(SLIFER, PREPARE, "tos/game_over_raid.png", "tos/raid_defeated.png", PREPARE, max_plays=1)
+    assert farm.plays == 1
+    assert len(tool.clicks) == 2
 
 
 def test_other_screens_are_not_game_over(load_image):
