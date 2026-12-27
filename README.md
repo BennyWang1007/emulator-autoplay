@@ -3,6 +3,8 @@
 用截圖辨識自動遊玩模擬器中的手機遊戲。
 
 ```powershell
+python -m pip install -e ".[dev]"                  # 安裝套件；用 uv 的話是 uv sync --extra dev
+python -m autoplay.games.tos.sync_assets           # 從模擬器更新神魔卡圖，只處理新檔
 python -m autoplay tos                             # 列出神魔的設定檔
 python -m autoplay tos 刷關_terry --max-plays 50   # F8 暫停／繼續，F9 結束
 python -m autoplay cats battle                      # 貓戰自動出貓，F7 開關
@@ -22,5 +24,5 @@ python -m pytest                                   # 離線測試，不需要模
   | 合體技 | 合體技 | 技能一 |
 
 - 不填 `slot` 會自動找隊員位置；同一張卡有多張時用 `copy` 指定由左數來第幾張
-- 本機路徑：複製 `config.example.toml` 為 `config.local.toml` 再修改
+- 卡圖放在 `tos_assets/`、截圖放在 `screenshots/`；要改位置就複製 `config.example.toml` 為 `config.local.toml` 再修改
 - 尚未搬移的遊戲腳本仍在根目錄，待辦事項見 [TODO.md](TODO.md)

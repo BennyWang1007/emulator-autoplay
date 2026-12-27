@@ -304,7 +304,6 @@ class ModeAdbHandler:
         self.not_found_count += 1
 
         if self.not_found_count > 0:
-            # save screenshot to E:/screenshot_%Y%m%d_%H%M%S.png
             screenshot = script_tool.original_screen
             screenshot_path = str(config.screenshot_dir / f"screenshot_{time.strftime('%Y-%m-%d_%H-%M-%S')}.png")
             script_tool.logger.warning(f"save screenshot to {screenshot_path}")

@@ -59,6 +59,7 @@ class ScriptTool(Vision):
         self.default_scan_area: Box = Box(0, 0, 1920, 1080)
         self.is_portrait = self.shell.is_portrait()
         self.device_resolution: tuple[int, int] = self.__get_screen_size_from_device()
+        config.screenshot_dir.mkdir(parents=True, exist_ok=True)  # cv2.imwrite fails silently without it
         self.screenshot_path: str = str(config.screenshot_dir / "screenshot.png")
         self.mode = mode
         self.random_offset: bool = False

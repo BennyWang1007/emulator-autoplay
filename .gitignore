@@ -13,6 +13,9 @@ config.local.toml
 *.exe
 /output/
 
+# Game files; no trailing slash, so a link to another folder is ignored too
+/tos_assets
+
 # Raw screenshots stay local; the ones tests need live in tests/fixtures/
 screenshot/
 screenshots/
