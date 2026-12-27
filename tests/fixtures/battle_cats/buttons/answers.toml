@@ -14,6 +14,10 @@ button = [1490, 8, 1592, 104]
 [reward]            # 破關獎勵: mentions 貓罐頭, but as a reward
 rule = "conversation"
 
+[not_enough_stamina]    # 使用1面首領旗來全部恢復嗎？: costs a flag, not cat food
+rule = "confirm"
+button = [484, 544, 712, 634]
+
 [defeat_cat_food]   # 要使用30個貓罐頭…復活嗎？: pause, never yes
 rule = "needs cat food, pausing"
 
