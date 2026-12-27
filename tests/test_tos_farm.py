@@ -12,6 +12,7 @@ from test_runner import FakeTool
 
 RAID, GUILD, TERRY = "討伐戰_阿賴耶識", "公會任務_terry", "刷關_terry"
 MORIARTY = "討伐戰_莫里亞蒂"
+SLIFER = "討伐戰_天空龍_20261227"
 
 BATTLE = "tos/battle_moriarty.png"
 PREPARE = "tos/prepare_moriarty.png"
@@ -23,6 +24,9 @@ NO_STAMINA = "tos/no_stamina.png"
 COLEADER_LIST = "tos/coleader_list_terry.png"
 SKILL_MENU = "tos/skill_menu.png"
 SKILL_MENU_TALL = "tos/skill_menu_tall.png"
+RAID_HOME = "tos/raid_home.png"
+RAID_CREATE = "tos/raid_create.png"
+RAID_CREATE_OLDER_EVENT = "tos/raid_create_older_event.png"
 BATTLE_END = "tos/battle_end.png"
 
 START = (740, 1480)
@@ -37,21 +41,32 @@ class FakeAnalyzer(CardScreenAnalyzer):
         super().__init__((900, 1600), dont_load_templates=True)
         self.ready = set()
         self.double_skills = (False, False)
+        self.cooldown_cards = set()
+        self.on_cooldown = set()
+
+    def tapped(self, x, y):
+        used = {(slot, card) for slot, card in self.ready
+                if (x, y) == self.grid_to_coords((slot, -1)) and card in self.cooldown_cards}
+        self.on_cooldown |= used
+        self.ready -= used
 
     def test_double_skill_avail(self, pos_index):
         return self.double_skills
 
     def test_position_and_avail(self, pos_index, card_id):
         ready = (pos_index, card_id) in self.ready
-        return ready, ready
+        return ready or (pos_index, card_id) in self.on_cooldown, ready
 
     def test_choose_coleader(self, name):
         return False, (0, 0)
 
 
 class FarmTool(FakeTool):
+    on_tap = staticmethod(lambda x, y: None)
+
     def click_unscaled(self, x, y):
         self.clicks.append((x, y))
+        self.on_tap(x, y)
 
     def move_route(self, route, max_offset=0):
         self.clicks.append(("move", *route))
@@ -59,12 +74,15 @@ class FarmTool(FakeTool):
 
 @pytest.fixture
 def play(load_image):
-    def play(profile, *screens, ready=(), double_skills=(False, False), **overrides):
+    def play(profile, *screens, ready=(), double_skills=(False, False), cooldown=(), **overrides):
         profile = load_profile(profile) if isinstance(profile, str) else profile
         tool = FarmTool(load_image(BATTLE) * 0 if screen is None else load_image(screen) for screen in screens)
         analyzer = FakeAnalyzer()
         analyzer.ready = {(slot, analyzer.name_to_id(card)) for slot, card in ready}
         analyzer.double_skills = double_skills
+        # Cards that go on cooldown when tapped; the others stay ready
+        analyzer.cooldown_cards = set(map(analyzer.name_to_id, cooldown))
+        tool.on_tap = analyzer.tapped
         farm = Farm(tool, replace(profile, **overrides), analyzer, sleep=lambda seconds: None)
         farm.run()
         return farm, tool
@@ -119,21 +137,72 @@ def test_start_button_that_needs_a_second_click_is_one_battle(play):
     assert farm.plays == 1
 
 
-def test_skills_are_used_in_order_then_start_over(play):
+def test_skills_are_used_in_order(play):
     team = [(0, "terry"), (1, "三重詠唱‧ 洛伊德"), (2, "祈愛的聖女・艾莉亞")]
-    _, tool = play(GUILD, None, None, None, None, ready=team)
-    assert tool.clicks == [(375, 695), (225, 695), (75, 695), (375, 695)]
+    farm, tool = play(GUILD, *[None] * 6, ready=team, cooldown=[card for _, card in team])
+    assert tool.clicks == [(375, 695), (225, 695), (75, 695)]
+    assert farm.next_skill == 0         # then start over
 
 
 def test_new_battle_starts_with_the_first_skill(play):
-    farm, tool = play(GUILD, None, PREPARE, ready=[(2, "祈愛的聖女・艾莉亞")])
+    farm, tool = play(GUILD, None, None, PREPARE, ready=[(2, "祈愛的聖女・艾莉亞")], cooldown=["祈愛的聖女・艾莉亞"])
     assert tool.clicks == [(375, 695), START]
     assert farm.next_skill == 0
 
 
-def test_terry_skill_is_used_whenever_ready(play):
-    _, tool = play(TERRY, None, None, ready=[(0, "terry")])
-    assert tool.clicks == [(75, 695), (75, 695)]
+def test_skill_without_menu_is_tapped_until_it_works(play):
+    farm, tool = play(TERRY, *[None] * 6, ready=[(0, "terry")])
+    assert tool.clicks == [(75, 695)] * 3
+
+
+SLIFER_CARD, OBELISK, BLUE_EYES, GANDORA = (
+    "闇遊戲&歐西里斯的天空龍", "海馬瀨人&歐貝利斯克的巨神兵", "海馬瀨人&青眼白龍", "武藤遊戲&破壞龍鋼多拉")
+
+
+@pytest.mark.parametrize("team", [
+    [SLIFER_CARD, BLUE_EYES, OBELISK, None, GANDORA, GANDORA],
+    [SLIFER_CARD, GANDORA, OBELISK, BLUE_EYES, None, GANDORA],
+])
+def test_slifer_team_in_any_order(play, team):
+    def tap(slot):
+        return (75 + 150 * slot, 695)
+
+    first, second = (slot for slot, card in enumerate(team) if card == GANDORA)
+    skill_1, skill_2 = [(450, 606), (280, 1196)], [(450, 926), (280, 1196)]
+    farm, tool = play(
+        SLIFER,
+        None, None,                 # the leader still clears waves by himself: no menu
+        None, SKILL_MENU,           # now it opens
+        None,                       # 巨神兵, tapped once although he stays ready
+        None, None,                 # 青眼白龍, and a look whether it worked
+        *[None, SKILL_MENU] * 4,    # both 鋼多拉, twice
+        ready=[(slot, card) for slot, card in enumerate(team) if card], cooldown=[BLUE_EYES],
+    )
+    assert tool.clicks == [
+        tap(0), tap(0), *skill_1,
+        tap(team.index(OBELISK)),
+        tap(team.index(BLUE_EYES)),
+        tap(first), *skill_1, tap(second), *skill_1,
+        tap(first), *skill_2, tap(second), *skill_2,
+    ]
+    assert farm.next_skill == 0
+
+
+def test_waits_until_every_copy_of_a_card_is_seen(play):
+    profile = Profile("test", "terry", skills=(Skill("terry", copy=1), Skill("terry", copy=2)))
+    _, tool = play(profile, None, None, ready=[(3, "terry")])
+    assert tool.clicks == []
+
+
+@pytest.mark.parametrize("profile", [RAID, SLIFER])
+@pytest.mark.parametrize("screen, click", [
+    (RAID_HOME, (480, 1064)), (RAID_CREATE, (594, 612)), (RAID_CREATE_OLDER_EVENT, (558, 612)),
+])
+def test_enters_the_long_raid_of_any_event(play, profile, screen, click):
+    _, tool = play(profile, screen)
+    (x, y), = tool.clicks
+    # Either template may match on the home screen; both are on the row of the long raid
+    assert abs(x - click[0]) <= 60 and abs(y - click[1]) <= 4
 
 
 @pytest.mark.parametrize("menu, choose, box, confirm", [
@@ -143,13 +212,13 @@ def test_terry_skill_is_used_whenever_ready(play):
     (SKILL_MENU_TALL, "bottom", (450, 954), (280, 1224)),
 ])
 def test_skill_menu(play, menu, choose, box, confirm):
-    profile = Profile("test", "terry", skills=(Skill(1, "terry", choose=choose, taps=((10, 20), (30, 40))),))
+    profile = Profile("test", "terry", skills=(Skill("terry", 1, choose=choose, taps=((10, 20), (30, 40))),))
     _, tool = play(profile, None, menu, ready=[(1, "terry")])
     assert tool.clicks == [(225, 695), box, confirm, (10, 20), (30, 40)]
 
 
 def test_skill_is_retried_when_its_menu_does_not_open(play):
-    profile = Profile("test", "terry", skills=(Skill(1, "terry", choose="top"), Skill(2, "terry")))
+    profile = Profile("test", "terry", skills=(Skill("terry", 1, choose="top"), Skill("terry", 2)))
     farm, tool = play(profile, None, None, None, SKILL_MENU, ready=[(1, "terry"), (2, "terry")])
     assert tool.clicks == [(225, 695), (225, 695), (450, 606), (280, 1196)]
     assert farm.next_skill == 1
@@ -163,14 +232,14 @@ def test_skill_is_retried_when_its_menu_does_not_open(play):
     ("", (False, True), True),
 ])
 def test_double_skill_waits_for_the_chosen_skill(play, choose, icons, used):
-    profile = Profile("test", "terry", skills=(Skill(1, "terry", choose=choose),))
+    profile = Profile("test", "terry", skills=(Skill("terry", 1, choose=choose),))
     farm, tool = play(profile, None, SKILL_MENU, ready=[(1, "terry")], double_skills=icons)
     assert bool(tool.clicks) == used
 
 
 def test_choose_must_be_top_or_bottom():
     with pytest.raises(ValueError, match="choose must be"):
-        Skill(0, "terry", choose="left")
+        Skill("terry", 0, choose="left")
 
 
 def test_moriarty_plays_the_opening_then_hands_over(play, monkeypatch):

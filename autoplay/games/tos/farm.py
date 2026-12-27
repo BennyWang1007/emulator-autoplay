@@ -8,7 +8,7 @@ from autoplay.core.script_tool import ScriptTool
 from autoplay.core.templates import load_templates
 from autoplay.games.tos import ASSET_DIR
 from autoplay.games.tos.analyzer import CardScreenAnalyzer
-from autoplay.games.tos.profile import Profile
+from autoplay.games.tos.profile import Profile, Skill
 
 # The button moves with the level and game version, so accept every known position
 START_BUTTONS = ("confirm_to_battle", "confirm_to_battle_high", "confirm_to_battle_wide", "confirm_to_battle_low")
@@ -52,6 +52,7 @@ class Farm:
         self.battle_started = started   # a battle was started and not counted yet
         self.seen_battle = False        # ... and its battle screen was seen
         self.next_skill = 0
+        self.card_slots: dict[str, list[int]] = {}
         self.chrono_moved = False
         self.stuck_screens = 0
 
@@ -115,20 +116,36 @@ class Farm:
         if found:
             self.tool.move_route(self.analyzer.gen_simple_route(position, (0, -1)), max_offset=5)
 
+    def _slot_of(self, skill: Skill) -> int | None:
+        """Position of the skill's card, or None while it is not on the screen."""
+        if skill.slot is not None:
+            return skill.slot
+        # Remembered for the whole battle, so copies keep their number when a card changes its looks
+        if skill.card not in self.card_slots:
+            card_id = self.analyzer.name_to_id(skill.card)
+            slots = [slot for slot in range(6) if self.analyzer.test_position_and_avail(slot, card_id)[0]]
+            if len(slots) < max(other.copy for other in self.profile.skills if other.card == skill.card):
+                return None
+            self.card_slots[skill.card] = slots
+        return self.card_slots[skill.card][skill.copy - 1]
+
     def _skill_ready(self) -> bool:
         skill = self.profile.skills[self.next_skill]
+        slot = self._slot_of(skill)
         card_id = self.analyzer.name_to_id(skill.card)
-        if self.analyzer.test_position_and_avail(skill.slot, card_id) != (True, True):
+        if slot is None or self.analyzer.test_position_and_avail(slot, card_id) != (True, True):
             return False
         # Cards with a double skill show one icon for each skill that is ready
-        icons = self.analyzer.test_double_skill_avail(skill.slot)
+        icons = self.analyzer.test_double_skill_avail(slot)
         if skill.choose and any(icons):
             return icons[0 if skill.choose == "top" else 1]
         return True
 
     def _use_skill(self) -> None:
         skill = self.profile.skills[self.next_skill]
-        self.tool.click_unscaled(*self.analyzer.grid_to_coords((skill.slot, -1)))
+        slot = self._slot_of(skill)
+        assert slot is not None
+        self.tool.click_unscaled(*self.analyzer.grid_to_coords((slot, -1)))
         if skill.choose:
             self.sleep(1.5)
             confirm = self._find_confirm_button()
@@ -144,6 +161,12 @@ class Farm:
                 self.tool.click_unscaled(x, y)
                 self.sleep(0.5)
         self.sleep(skill.wait)
+        if not skill.choose and not skill.stays_ready:
+            self.tool.screencap()
+            self.analyzer.set_screen(self.tool.original_screen)
+            if self._skill_ready():
+                self.logger.warning(f"{skill.card} is still ready, trying again")
+                return
         self.next_skill = (self.next_skill + 1) % len(self.profile.skills)
         self.stuck_screens = 0
 

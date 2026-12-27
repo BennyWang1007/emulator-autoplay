@@ -72,6 +72,11 @@ search = "full"
 position = [224, 584]
 search = "full"
 
+# The word 長征 alone, so it works for every raid event
+[templates.raid_long]
+position = [558, 590]
+search = "full"
+
 # ---- During and after a battle ----
 [templates.health_bar_icon]
 position = [32, 720]

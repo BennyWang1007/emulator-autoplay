@@ -1,0 +1,47 @@
+# Raid (長征). The leader clears waves by himself; while he does, taps do nothing. Once he gets stuck
+# his skill menu opens, and the skills below are sure to finish the level.
+# The team may be in any order, with two 鋼多拉 including the co-leader.
+coleader = "武藤遊戲&破壞龍鋼多拉"
+potions = ["spirit_potion"]
+level_names = ["raid_long", "joint_operation_level_name_outer"]
+battle_start_wait = 10
+
+[[skills]]
+card = "闇遊戲&歐西里斯的天空龍"
+choose = "top"
+wait = 3
+
+# Its skill can be switched off again by tapping, so tap it only once
+[[skills]]
+card = "海馬瀨人&歐貝利斯克的巨神兵"
+stays_ready = true
+wait = 3
+
+[[skills]]
+card = "海馬瀨人&青眼白龍"
+wait = 3
+
+# Each 鋼多拉 must use skill 1 before skill 2
+[[skills]]
+card = "武藤遊戲&破壞龍鋼多拉"
+copy = 1
+choose = "top"
+wait = 3
+
+[[skills]]
+card = "武藤遊戲&破壞龍鋼多拉"
+copy = 2
+choose = "top"
+wait = 3
+
+[[skills]]
+card = "武藤遊戲&破壞龍鋼多拉"
+copy = 1
+choose = "bottom"
+wait = 3
+
+[[skills]]
+card = "武藤遊戲&破壞龍鋼多拉"
+copy = 2
+choose = "bottom"
+wait = 3

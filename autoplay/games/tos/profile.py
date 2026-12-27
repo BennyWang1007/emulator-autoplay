@@ -8,8 +8,11 @@ from autoplay.games.tos import PROFILE_DIR
 
 @dataclass(frozen=True)
 class Skill:
-    slot: int           # position in the team, 0 is the leader
     card: str           # a name in CardScreenAnalyzer.NAME_TO_ID
+    # Position in the team, 0 is the leader. Leave out to find the card wherever it is
+    slot: int | None = None
+    # Without slot: which one to use when the team has several of this card, counted from the left
+    copy: int = 1
     # Which box to pick when tapping the card opens a menu; leave out if the skill starts at once.
     #   double skill:    "top" is skill 1, "bottom" is skill 2
     #   combined skill:  "top" is the combined skill, "bottom" is skill 1
@@ -17,6 +20,9 @@ class Skill:
     # Screen positions to tap afterwards, for skills that ask to pick runes
     taps: tuple[tuple[int, int], ...] = ()
     wait: float = 1.0   # seconds for the skill animation
+    # A skill without a menu is tapped until its card is no longer ready. Set this if the card stays
+    # ready after use, so success cannot be seen: it is then tapped once
+    stays_ready: bool = False
 
     def __post_init__(self) -> None:
         if self.choose not in ("", "top", "bottom"):
