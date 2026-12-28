@@ -9,6 +9,7 @@ from autoplay.games.tos import PROFILE_DIR
 # What the co-leader list can be filtered by; each has a template "filter_<name>"
 COLEADER_FILTERS = ("water", "fire", "earth", "light", "dark",
                     "god", "demon", "human", "beast", "dragon", "elf", "machine")
+RUNES = ("water", "fire", "earth", "light", "dark", "heart")
 
 
 @dataclass(frozen=True)
@@ -22,10 +23,16 @@ class Skill:
     # Without slot: which one to use when the team has several of this card, counted from the left
     copy: int = 1
     # Which box to pick when tapping the card opens a menu; leave out if the skill starts at once.
-    #   double skill:    "top" is skill 1, "bottom" is skill 2
-    #   combined skill:  "top" is the combined skill, "bottom" is skill 1
+    #   two skills:              "top" is skill 1, "bottom" is skill 2
+    #   combo skill (組合技):    it is put above the skills of the card itself, so "top" is the combo skill.
+    #                            With one own skill that is "bottom"; with two they are "middle" and "bottom"
     choose: str = ""
-    # Screen positions to tap afterwards, for skills that ask to pick runes
+    # What comes after the skill, if it asks for something. How many runes it wants is seen on the screen
+    #   tap_runes (技能-點擊符石):       runes on the board to tap, as positions (column, row)
+    #   element_circle (技能-元素法陣):  runes to pick in the circle of six, see RUNES
+    #   taps:                            any other screen positions to tap
+    tap_runes: tuple[tuple[int, int], ...] = ()
+    element_circle: tuple[str, ...] = ()
     taps: tuple[tuple[int, int], ...] = ()
     wait: float = 1.0   # seconds for the skill animation
     # A skill without a menu is tapped until its card is no longer ready. Set this for a skill that
@@ -33,8 +40,14 @@ class Skill:
     toggle: bool = False
 
     def __post_init__(self) -> None:
-        if self.choose not in ("", "top", "bottom"):
-            raise ValueError(f'{self.card}: choose must be "top" or "bottom", not {self.choose!r}')
+        if self.choose not in ("", "top", "middle", "bottom"):
+            raise ValueError(f'{self.card}: choose must be "top", "middle" or "bottom", not {self.choose!r}')
+        if unknown := set(self.element_circle) - set(RUNES):
+            raise ValueError(f"{self.card}: unknown rune in element_circle: {', '.join(sorted(unknown))}")
+        if not all(0 <= column < 6 and 0 <= row < 5 for column, row in self.tap_runes):
+            raise ValueError(f"{self.card}: tap_runes needs a column from 0 to 5 and a row from 0 to 4")
+        if bool(self.tap_runes) + bool(self.element_circle) + bool(self.taps) > 1:
+            raise ValueError(f"{self.card}: only one of tap_runes, element_circle and taps can follow a skill")
         if bool(self.card) == bool(self.move):
             raise ValueError("A skill needs either a card or a move")
 

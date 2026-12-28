@@ -25,6 +25,10 @@ NO_STAMINA = "tos/no_stamina.png"
 COLEADER_LIST = "tos/coleader_list_terry.png"
 SKILL_MENU = "tos/skill_menu.png"
 SKILL_MENU_TALL = "tos/skill_menu_tall.png"
+ELEMENT_CIRCLE = "tos/skill_element_circle.png"
+TAP_RUNES = "tos/skill_tap_runes.png"
+COMBO_TWO_SKILLS = "tos/skill_menu_combo_odin.png"
+COMBO_ONE_SKILL = ("tos/skill_menu_combo_dihong.png", "tos/skill_menu_combo_xuanyuan.png")
 RAID_HOME = "tos/raid_home.png"
 RAID_CREATE = "tos/raid_create.png"
 RAID_CREATE_OLDER_EVENT = "tos/raid_create_older_event.png"
@@ -204,7 +208,7 @@ def test_slifer_team_in_any_order(play, team):
         return (75 + 150 * slot, 695)
 
     first, second = (slot for slot, card in enumerate(team) if card == GANDORA)
-    skill_1, skill_2 = [(450, 606), (280, 1196)], [(450, 926), (280, 1196)]
+    skill_1, skill_2 = [(450, 606), (280, 1196)], [(450, 925), (280, 1196)]
     farm, tool = play(
         SLIFER,
         None, None,                 # the leader still clears waves by himself: no menu
@@ -258,17 +262,28 @@ def test_enters_the_long_raid_of_any_event(play, profile, screen, click):
     (SKILL_MENU, "bottom", (450, 926), (280, 1196)),
     (SKILL_MENU_TALL, "top", (450, 634), (280, 1224)),
     (SKILL_MENU_TALL, "bottom", (450, 954), (280, 1224)),
+    # A combo skill on top of the skills of the card itself
+    *((COMBO_TWO_SKILLS, choose, (450, y), (280, 1337)) for choose, y in (("top", 465), ("middle", 747), ("bottom", 1067))),
+    *((menu, choose, (450, y), (280, 1206)) for menu in COMBO_ONE_SKILL for choose, y in (("top", 653), ("bottom", 936))),
 ])
 def test_skill_menu(play, menu, choose, box, confirm):
     profile = Profile("test", "terry", skills=(Skill("terry", slot=1, choose=choose, taps=((10, 20), (30, 40))),))
     _, tool = play(profile, None, menu, ready=[(1, "terry")])
-    assert tool.clicks == [(225, 695), box, confirm, (10, 20), (30, 40)]
+    near(tool.clicks, [(225, 695), box, confirm, (10, 20), (30, 40)])
+
+
+@pytest.mark.parametrize("menu, cancel", [(SKILL_MENU, (616, 1196)), (COMBO_ONE_SKILL[0], (616, 1206))])
+def test_cancels_a_menu_without_a_middle_skill(play, menu, cancel):
+    profile = Profile("test", "terry", skills=(Skill("terry", slot=1, choose="middle"),))
+    farm, tool = play(profile, None, menu, ready=[(1, "terry")])
+    near(tool.clicks, [(225, 695), cancel])
+    assert farm.next_skill == 0
 
 
 def test_skill_is_retried_when_its_menu_does_not_open(play):
     profile = Profile("test", "terry", skills=(Skill("terry", slot=1, choose="top"), Skill("terry", slot=2)))
     farm, tool = play(profile, None, None, None, SKILL_MENU, ready=[(1, "terry"), (2, "terry")])
-    assert tool.clicks == [(225, 695), (225, 695), (450, 606), (280, 1196)]
+    near(tool.clicks, [(225, 695), (225, 695), (450, 606), (280, 1196)])
     assert farm.next_skill == 1
 
 
@@ -276,6 +291,8 @@ def test_skill_is_retried_when_its_menu_does_not_open(play):
     ("top", (True, False), True),
     ("bottom", (True, False), False),
     ("bottom", (False, True), True),
+    ("middle", (True, False), True),        # skill 1, below a combo skill
+    ("middle", (False, True), False),
     ("bottom", (False, False), True),       # no icons on this card, so go by the card itself
     ("", (False, True), True),
 ])
@@ -293,13 +310,76 @@ def test_never_confirms_a_window_that_is_not_a_skill_menu(play):
     assert farm.next_skill == 0
 
 
+# ---- What follows a skill: runes to tap on the board, or to pick in a circle ----
+CIRCLE_POSITIONS = {"water": (449, 409), "fire": (782, 645), "earth": (115, 645),
+                    "light": (653, 1035), "dark": (245, 1035), "heart": (449, 752)}
+OPEN_MENU = [(525, 695), (450, 653), (280, 1206)]
+
+
+@pytest.mark.parametrize("asked", [1, 3, 6])
+@pytest.mark.parametrize("key, screen, runes, taps", [
+    ("element_circle", ELEMENT_CIRCLE, tuple(CIRCLE_POSITIONS), list(CIRCLE_POSITIONS.values())),
+    ("tap_runes", TAP_RUNES, ((0, 0), (5, 4), (2, 1), (2, 1), (3, 3), (1, 4)),
+     [(75, 845), (825, 1445), (375, 995), (375, 995), (525, 1295), (225, 1445)]),
+])
+def test_picks_runes_after_a_skill(play, key, screen, runes, taps, asked):
+    profile = Profile("test", "terry", skills=(
+        Skill("terry", slot=3, choose="top", **{key: runes[:asked]}), Skill("terry", slot=2)))
+    farm, tool = play(profile, None, COMBO_ONE_SKILL[1], *[screen] * asked, None, ready=[(3, "terry")])
+    near(tool.clicks, [*OPEN_MENU, *taps[:asked]])
+    assert (farm.next_skill, farm.picking) == (1, False)
+
+
+@pytest.mark.parametrize("given, asked, picked", [
+    (("water", "fire"), 4, ["water", "fire", "fire", "fire"]),      # also when a tap was lost
+    (("water", "fire", "dark"), 1, ["water"]),                      # never taps the cards behind the circle
+])
+def test_the_screen_decides_how_many_runes_to_pick(play, given, asked, picked):
+    profile = Profile("test", "terry", skills=(Skill("terry", slot=3, element_circle=given), Skill("terry", slot=2)))
+    farm, tool = play(profile, None, *[ELEMENT_CIRCLE] * asked, None, ready=[(3, "terry")])
+    near(tool.clicks, [(525, 695), *(CIRCLE_POSITIONS[rune] for rune in picked)])
+    assert farm.next_skill == 1
+
+
+def test_hands_over_when_a_skill_never_stops_asking(play, monkeypatch):
+    shown = []
+    monkeypatch.setattr("autoplay.games.tos.farm.show_emulator", lambda: shown.append(1))
+    monkeypatch.setattr(FarmTool, "pause", lambda self: setattr(self, "quit", True), raising=False)
+    play(Profile("test", "terry", skills=(Skill("terry", slot=3, element_circle=("water",)),)),
+         None, *[ELEMENT_CIRCLE] * 20, ready=[(3, "terry")])
+    assert shown == [1]
+
+
+def test_uses_the_skill_again_when_it_does_not_ask_for_runes(play):
+    profile = Profile("test", "terry", skills=(Skill("terry", slot=3, tap_runes=((0, 0),)),))
+    _, tool = play(profile, None, None, TAP_RUNES, None, ready=[(3, "terry")])
+    near(tool.clicks, [(525, 695), (525, 695), (75, 845)])
+
+
+@pytest.mark.parametrize("screen", [ELEMENT_CIRCLE, TAP_RUNES])
+def test_leaves_runes_alone_when_it_used_no_skill(play, screen):
+    profile = Profile("test", "terry", skills=(Skill("terry", slot=3, element_circle=("water",)),))
+    _, tool = play(profile, screen, screen)
+    assert tool.clicks == []
+
+
+@pytest.mark.parametrize("arguments, message", [
+    ({"element_circle": ("wood",)}, "unknown rune"),
+    ({"tap_runes": ((75, 845),)}, "a column from 0 to 5"),
+    ({"element_circle": ("water",), "taps": ((1, 2),)}, "only one of"),
+])
+def test_wrong_settings_for_what_follows_a_skill(arguments, message):
+    with pytest.raises(ValueError, match=message):
+        Skill("terry", **arguments)
+
+
 def test_skill_is_a_card_or_a_move():
     for arguments in ({}, {"card": "terry", "move": ((0, 0), (0, 1))}):
         with pytest.raises(ValueError, match="either a card or a move"):
             Skill(**arguments)
 
 
-def test_choose_must_be_top_or_bottom():
+def test_choose_must_be_a_position_in_the_menu():
     with pytest.raises(ValueError, match="choose must be"):
         Skill("terry", slot=0, choose="left")
 
@@ -473,7 +553,7 @@ def test_taps_the_unlock_card_until_the_skills_are_free(play, choose, menu, taps
     profile = Profile("test", "terry", skills=(Skill("terry", slot=0),), unlock=Skill(KEITH, slot=3, choose=choose))
     farm, tool = play(profile, LOCKED, *menu, LOCKED_NO_BADGE, *menu, BATTLE, BATTLE, BATTLE,
                       ready=[(0, "terry")], cooldown=["terry"])
-    assert tool.clicks == [*taps, *taps, (75, 695)]     # then goes on with the first skill
+    near(tool.clicks, [*taps, *taps, (75, 695)])        # then goes on with the first skill
 
 
 def test_locked_skills_are_left_alone_without_an_unlock_card(play):

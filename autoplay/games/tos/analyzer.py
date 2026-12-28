@@ -16,6 +16,8 @@ from autoplay.games.tos import ASSET_DIR
 
 POINT_TYPE = tuple[int, int]
 
+SKILL_BOX_BELOW_INFO = 134     # from the top of the "i" to about the middle of its box
+
 
 class ScreenResolutionConfig(TypedDict, total=True):
     # Static base configuration keys
@@ -322,6 +324,41 @@ class CardScreenAnalyzer:
         _, val_a2, _, _ = cv2.minMaxLoc(res2)
         # print(f"Double Skill Avail Test at pos {pos_index}: values = ({val_a1:.4f}, {val_a2:.4f})")
         return val_a1 >= 0.4, val_a2 >= 0.4
+
+    SKILL_INFO_COLUMN: tuple[int, int] = (700, 800)
+    SKILL_INFO_GAP: int = 40            # two boxes are never this close
+
+    def find_skill_boxes(self) -> list[int]:
+        """
+        Where to tap each skill in the open skill menu (y), from top to bottom; empty without a menu.
+
+        Every box has the same round "i" in its corner, so this needs neither the text nor the number
+        of skills nor the height of the boxes, which all differ from card to card.
+        """
+        icon = cv2.imread(str(ASSET_DIR / "skill_menu_info.png"))
+        assert icon is not None, "skill_menu_info.png not found"
+        left, right = self.SKILL_INFO_COLUMN
+        scores = cv2.matchTemplate(self.screen[:, left:right], icon, cv2.TM_CCOEFF_NORMED).max(axis=1)
+        boxes = []
+        while scores.max() >= self.MATCHING_THRESHOLD:
+            y = int(scores.argmax())
+            boxes.append(y + SKILL_BOX_BELOW_INFO)
+            scores[max(0, y - self.SKILL_INFO_GAP):y + self.SKILL_INFO_GAP] = -1
+        return sorted(boxes)
+
+    def is_tapping_runes(self) -> bool:
+        """Whether a skill waits for runes to be tapped: red gems then mark where four runes meet."""
+        gem = cv2.imread(str(ASSET_DIR / "tap_runes.png"))
+        assert gem is not None, "tap_runes.png not found"
+        reach = gem.shape[0] // 2 + 3
+        left, top = self.rune_left_up
+        scores = []
+        for column in range(1, 6):
+            for row in range(1, 5):
+                x, y = left + column * self.rune_size, top + row * self.rune_size
+                corner = self.screen[y - reach:y + reach, x - reach:x + reach]
+                scores.append(cv2.matchTemplate(corner, gem, cv2.TM_CCOEFF_NORMED).max())
+        return float(np.median(scores)) >= 0.6      # about 0.93, and at most 0.3 on other screens
 
     def is_skill_on(self, pos_index: int) -> bool:
         """Whether the card shows the crossed swords of a skill that stays on until it is tapped again."""

@@ -9,6 +9,10 @@ search = "row"
 [templates.emilia_skill_opt2]
 position = [368, 832]
 
+# The water rune at the top of the circle (元素法陣) that some skills open to choose runes
+[templates.element_circle]
+position = [414, 374]
+
 [templates.active_skill_confirm]
 image = "emilia_skill_confirm.png"
 position = [216, 1200]

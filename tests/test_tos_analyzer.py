@@ -2,6 +2,7 @@ import pytest
 
 from autoplay.config import config
 from autoplay.games.tos.analyzer import CardScreenAnalyzer
+from conftest import FIXTURES
 
 FULL_TEAM = "tos/battle_terry_emilia.png"
 FULL_TEAM_IDS = [2771, 10857, 2924, 2092, 2924, 2771]
@@ -71,6 +72,26 @@ def test_double_skill_icons(analyzer, load_image):
     analyzer.set_screen(load_image("tos/battle_terry_double_skills.png"))
     has_icons = [all(analyzer.test_double_skill_avail(pos)) for pos in range(6)]
     assert has_icons == [False, True, True, True, True, False]
+
+
+@pytest.mark.parametrize("filename, boxes", [
+    ("skill_menu.png", 2),
+    ("skill_menu_tall.png", 2),
+    ("skill_menu_combo_odin.png", 3),
+    ("skill_menu_combo_dihong.png", 2),
+    ("skill_menu_combo_xuanyuan.png", 2),
+    ("no_stamina.png", 0),              # also has a confirm button
+    ("battle_terry_double_skills.png", 0),
+])
+def test_finds_every_box_of_a_skill_menu(analyzer, load_image, filename, boxes):
+    analyzer.set_screen(load_image(f"tos/{filename}"))
+    assert len(analyzer.find_skill_boxes()) == boxes
+
+
+def test_only_one_screen_waits_for_runes_to_be_tapped(analyzer, load_image):
+    for path in sorted((FIXTURES / "tos").iterdir()):
+        analyzer.set_screen(load_image(f"tos/{path.name}"))
+        assert analyzer.is_tapping_runes() == (path.name == "skill_tap_runes.png"), path.name
 
 
 @pytest.mark.parametrize("start, end, grid_route", [

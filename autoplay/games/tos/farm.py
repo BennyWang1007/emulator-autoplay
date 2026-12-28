@@ -38,8 +38,11 @@ RAID_RETRY_SECONDS = 240
 RAID_REFRESH_SECONDS = 10   # after that, look this often
 RAID_WAIT_LIMIT = 600       # ... and ask the user when it is still closed this long after the first look
 RAID_DEFEATS = 3            # how many times in a row to lose a raid before asking the user
-# Skill menus differ in height, but the boxes are always this far above the confirm button
-SKILL_BOX_ABOVE_CONFIRM = {"top": 590, "bottom": 270}
+CANCEL_BUTTON_X = 616       # in a skill menu, next to the confirm button
+# Where the runes are in the circle (元素法陣) that some skills open
+CIRCLE_RUNES = {"water": (449, 409), "fire": (782, 645), "light": (653, 1035),
+                "dark": (245, 1035), "earth": (115, 645), "heart": (449, 752)}
+MAX_PICKS = 12              # no skill asks for this many runes
 
 STUCK_SCREENS = 5
 
@@ -88,6 +91,7 @@ class Farm:
         self.seen_battle = False        # ... and its battle screen was seen
         self.lost = False               # ... and it was lost
         self.next_skill = 0
+        self.picking = False            # the last skill was used, and still has to ask for runes
         self.card_slots: dict[str, list[int]] = {}
         self.chrono_moved = False
         self.stuck_screens = 0
@@ -114,6 +118,11 @@ class Farm:
             rules.append(Rule("move runes", in_battle, self._move_runes))
         if profile.chrono_to_leader:
             rules.append(Rule("move chrono", in_battle, self._move_chrono, wait=1, when=lambda: not self.chrono_moved))
+        # What may follow a skill. Before the skills, because until this is done, the last one is not
+        rules += [
+            Rule("skill: tap runes", self._tapping_runes, self._pick_runes, wait=0, when=lambda: self.picking),
+            Rule("skill: element circle", self._in_element_circle, self._pick_runes, wait=0, when=lambda: self.picking),
+        ]
         if profile.unlock:
             rules.append(Rule("unlock skills", self._skills_locked, self._unlock_skills, wait=0))
         if profile.skills:
@@ -244,7 +253,7 @@ class Farm:
         # Cards with a double skill show one icon for each skill that is ready
         icons = self.analyzer.test_double_skill_avail(slot)
         if skill.choose and any(icons):
-            return icons[0 if skill.choose == "top" else 1]
+            return icons[1 if skill.choose == "bottom" else 0]
         return True
 
     def _use_skill(self) -> None:
@@ -263,8 +272,13 @@ class Farm:
         if skill.choose:
             self.sleep(1.5)
             if not self._choose_in_menu(skill.choose):
-                self.logger.warning(f"No skill menu for {skill.card}, trying again")
+                self.logger.warning(f"Could not choose {skill.choose!r} for {skill.card}, trying again")
                 return
+        if skill.tap_runes or skill.element_circle:
+            # The rules for these go on from here. If the skill does not ask for runes, it is simply used again
+            self.picking = True
+            self.sleep(2)
+            return
         if skill.taps:
             self.sleep(2)
             for x, y in skill.taps:
@@ -279,13 +293,46 @@ class Farm:
                 return
         self._skill_done()
 
+    def _tapping_runes(self) -> bool:
+        self.analyzer.set_screen(self.tool.original_screen)
+        return bool(self.profile.skills[self.next_skill].tap_runes) and self.analyzer.is_tapping_runes()
+
+    def _in_element_circle(self) -> bool:
+        return (bool(self.profile.skills[self.next_skill].element_circle)
+                and self.tool.find_template_from_screen(self.templates["element_circle"]))
+
+    def _pick_runes(self) -> None:
+        """Pick one rune after another until the skill no longer asks, which tells how many it wants."""
+        skill = self.profile.skills[self.next_skill]
+        runes = [CIRCLE_RUNES[rune] for rune in skill.element_circle] or list(map(self.analyzer.grid_to_coords, skill.tap_runes))
+        for picked in range(1, MAX_PICKS + 1):
+            self.tool.click_unscaled(*runes[min(picked, len(runes)) - 1])
+            # Once the circle is gone, a tap would hit the cards behind it. So give it time to close after the last one
+            self.sleep(0.5 if picked < len(runes) else 1.5)
+            self.tool.screencap()
+            if not self._tapping_runes() and not self._in_element_circle():
+                break
+        else:
+            self._hand_over(f"{skill.card} still asks for runes")
+            return
+        if picked != len(runes):
+            self.logger.warning(f"{skill.card} took {picked} runes, but the profile has {len(runes)}")
+        self.sleep(skill.wait)
+        self.picking = False
+        self._skill_done()
+
     def _choose_in_menu(self, choose: str) -> bool:
-        """Pick a box of the skill menu and confirm it; False if no menu is open."""
+        """Pick a box of the skill menu and confirm it; False if no menu is open, or it has no such box."""
         confirm = self._find_confirm_button()
         # Any other window may offer to spend something, such as reviving with a magic stone
-        if confirm is None or not self.tool.find_template_from_screen(self.templates["skill_menu_info"]):
+        self.analyzer.set_screen(self.tool.original_screen)
+        boxes = self.analyzer.find_skill_boxes()
+        if confirm is None or not boxes:
             return False
-        self.tool.click_unscaled(MENU_CENTRE_X, confirm[1] - SKILL_BOX_ABOVE_CONFIRM[choose])
+        if choose == "middle" and len(boxes) != 3:
+            self.tool.click_unscaled(CANCEL_BUTTON_X, confirm[1])
+            return False
+        self.tool.click_unscaled(MENU_CENTRE_X, boxes[{"top": 0, "middle": 1, "bottom": -1}[choose]])
         self.sleep(0.5)
         self.tool.click_unscaled(*confirm)
         return True
