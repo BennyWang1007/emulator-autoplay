@@ -128,6 +128,7 @@ IMAGES = {
     "raid_defeated.png": ["profile", "raid_creator"],
     # From the main screen to the raids
     "route_home.png": ["profile", "stamina"],
+    "route_home_event.png": ["profile", "stamina"],
     "route_ruins.png": ["profile", "stamina", "opening_dates"],
     "route_events.png": ["profile", "stamina"],
     # The first login of a day

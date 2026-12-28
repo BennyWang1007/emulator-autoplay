@@ -163,7 +163,7 @@ class Farm:
             rules += [
                 Rule("back to menu", self._find("back_to_menu"), self._leave_battle),
                 # From the main screen, where the game starts, to the raids
-                Rule("go to ruins", self._find("route_castle"), lambda: self.tool.click_unscaled(*CASTLE), wait=2),
+                Rule("go to ruins", self._find("route_castle", "route_raid_sign"), lambda: self.tool.click_unscaled(*CASTLE), wait=2),
                 Rule("go to events", self._find("route_events_tab"), wait=2),
                 Rule("go to raids", self._find("route_raid"), self._open_raids, wait=2),
             ]

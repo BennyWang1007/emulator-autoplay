@@ -153,6 +153,11 @@ position = [344, 444]
 [templates.route_castle]
 position = [62, 542]
 
+# The sign 討伐戰 below it, for when the picture of an event covers the dome
+[templates.route_raid_sign]
+position = [110, 742]
+search = { pad = 40 }
+
 # The tab while it is not selected
 [templates.route_events_tab]
 position = [278, 404]

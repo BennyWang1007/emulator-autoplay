@@ -1,0 +1,9 @@
+# Raid (長征) that uses no skills: moving one rune ends the turn, again and again until the level is done.
+# Won on 2026-12-29 in two minutes with: 帝釋天, 舍脂 (11137), 般若 (11126), 安息 (11125), 阿賴耶識, and 阿賴耶識 as co-leader.
+leader = "帝釋天"
+coleader = "阿賴耶識"
+coleader_filter = ["water", "demon"]
+potions = ["spirit_potion"]
+level_names = ["raid_long", "joint_operation_level_name_outer"]
+rune_move = [[0, 0], [0, 1]]
+battle_start_wait = 10

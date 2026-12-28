@@ -11,7 +11,7 @@ from autoplay.games.tos.profile import COLEADER_FILTERS, Profile, Skill, availab
 from conftest import FIXTURES
 from test_runner import FakeTool
 
-RAID, GUILD, TERRY = "討伐戰_阿賴耶識", "公會任務_terry", "刷關_terry"
+RAID, GUILD, TERRY = "討伐戰_帝釋天", "公會任務_terry", "刷關_terry"
 MORIARTY = "討伐戰_莫里亞蒂"
 SLIFER = "討伐戰_天空龍_20261227"
 
@@ -735,8 +735,9 @@ def test_other_screens_have_no_unfinished_battle(load_image):
 
 @pytest.mark.parametrize("profile", [RAID, MORIARTY, SLIFER])
 def test_goes_from_the_main_screen_to_the_raids(play, profile):
-    _, tool = play(profile, *(f"tos/route_{name}.png" for name in ("home", "ruins", "events")))
-    near(tool.clicks, [(106, 690), (342, 425), (441, 614)])
+    for home in ("home", "home_event"):         # the picture of an event may cover the castle
+        _, tool = play(profile, *(f"tos/route_{name}.png" for name in (home, "ruins", "events")))
+        near(tool.clicks, [(106, 690), (342, 425), (441, 614)])
 
 
 def test_finds_the_raids_when_they_are_second_on_the_list(load_image):
@@ -751,10 +752,10 @@ def test_finds_the_raids_when_they_are_second_on_the_list(load_image):
 def test_route_rules_only_match_their_own_screen(load_image):
     tool = FarmTool()
     farm = Farm(tool, load_profile(SLIFER), FakeAnalyzer())
-    own = {"route_home": ["route_castle"], "route_ruins": ["route_events_tab"], "route_events": ["route_raid"]}
+    own = {"route_home": ["route_castle", "route_raid_sign"], "route_home_event": ["route_raid_sign"], "route_ruins": ["route_events_tab"], "route_events": ["route_raid"]}
     for path in sorted((FIXTURES / "tos").iterdir()):
         tool.set_screen(load_image(f"tos/{path.name}"))
-        found = [name for name in ("route_castle", "route_events_tab", "route_raid")
+        found = [name for name in ("route_castle", "route_raid_sign", "route_events_tab", "route_raid")
                  if tool.find_template_from_screen(farm.templates[name])]
         assert found == own.get(path.stem, []), path.name
 
