@@ -15,6 +15,10 @@ class TERM_COLORS:
 class Logger:
 
     __instances: dict = {}
+    # The last lines on the screen and how often each was logged. Shared: all loggers write to the same screen.
+    # Two, because a retry often logs two messages in turn
+    __recent: list[list] = []
+    RECENT_LINES = 2
 
     def __new__(cls, *args, **kwargs):
         if args[0] not in cls.__instances:
@@ -23,8 +27,6 @@ class Logger:
 
     def __init__(self, name):
         self.name = name
-        self.__prev_log = None
-        self.same_logs_count = 1
         self.show_info = True
         self.show_debug = False
         self.show_error = True
@@ -59,17 +61,18 @@ class Logger:
 
     def __log(self, method, message, color1: str = "", color2: str = ""):
         log_str = f"{color1}[{self.name}] [{method}] {message}{color2}"
-        # print(self.__prev_log, self.__prev_log == log_str)
-        if log_str == self.__prev_log:
-            self.same_logs_count += 1
-            # back to beginning of previous line
-            print("\033[A                             \033[A")
-            print(log_str + f" (x{self.same_logs_count})")
-        else:
-            print(log_str)
-            self.__prev_log = log_str
-            self.same_logs_count = 1
-        # print(f"{color1}[{self.name}] [{method}] {message}{color2}")
+        recent = Logger.__recent
+        for index, line in enumerate(recent):
+            if line[0] == log_str:
+                line[1] += 1
+                # Up to that line, clear everything from there on, and write it again with the new count
+                print(f"\033[{len(recent) - index}A\r\033[J", end="")
+                for text, count in recent[index:]:
+                    print(text if count == 1 else f"{text} (x{count})")
+                return
+        print(log_str)
+        recent.append([log_str, 1])
+        del recent[:-self.RECENT_LINES]
 
     def info(self, message):
         if not self.show_info:
