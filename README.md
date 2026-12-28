@@ -10,6 +10,7 @@ python -m autoplay tos                             # 列出神魔的設定檔
 python -m autoplay tos 刷關_terry --max-plays 50   # F8 暫停／繼續，F9 結束
 python -m autoplay tos 討伐戰_天空龍_20261227 --max-plays 64 --max-potions 8
 python -m autoplay tos --team                      # 顯示戰鬥中隊伍的角色 id、名稱、技能能不能用
+python -m autoplay gui                             # 用瀏覽器操作神魔的設定檔；先安裝 Flask：pip install -e ".[gui]"
 python -m autoplay cats battle                      # 貓戰自動出貓，F7 開關出貓；F10 開關喵力達A（預設開，加 --no-use-catamin 就不用）
 python -m autoplay cats expedition                  # 加碼多多探險隊
 python -m autoplay cats team                        # 顯示目前隊伍的角色、等階、價格
@@ -19,6 +20,7 @@ python -m pytest                                   # 離線測試，不需要模
 ```
 
 - `autoplay/core/`：所有遊戲共用的截圖、辨識、點擊與主迴圈
+- `autoplay/gui/`：神魔的操作頁面，只有這台電腦連得到；「存下畫面」會存到 `screenshots/captures/`，每次執行的場次與時長自動存到 `output/runs/`
 - `autoplay/games/<遊戲>/`：各遊戲的規則、圖片（`assets/templates.toml`）與設定檔（`profiles/`）
 - 設定檔命名：`<關卡類型>_<隊伍>.toml`，同關卡同隊伍有多個版本時才加日期
 - 技能設定：`choose` 是點頭像後要選的方塊，直接發動的技能不用填。遊戲設定的「技能確認」要**關閉**，不然只有一個技能的卡也會跳出確認選單（目前不支援）

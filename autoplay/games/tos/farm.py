@@ -81,6 +81,7 @@ class Farm:
         self.plays = 0
         self.potions_used = 0
         self.defeats = 0        # raids lost in a row
+        self.needs_user = ""    # why it paused, when only the user can go on
         self._new_battle(started=False)
 
         self.runner = GameRunner(
@@ -395,6 +396,7 @@ class Farm:
 
     def _hand_over(self, reason: str) -> None:
         """Something only the user can solve: show the emulator and wait."""
+        self.needs_user = reason
         self.logger.warning(f"{reason}, over to you. Press F8 to continue")
         show_emulator()
         self.tool.pause()

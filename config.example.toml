@@ -5,3 +5,4 @@
 # tos_card_dir = 'tos_assets/export/Texture2D'
 # tos_bundle_dir = 'tos_assets/bundlev2'
 # screenshot_dir = 'screenshots'
+# run_dir = 'output/runs'

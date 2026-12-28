@@ -3,6 +3,7 @@
     python -m autoplay tos                              list the profiles
     python -m autoplay tos 刷關_terry --max-plays 50
     python -m autoplay tos --team [screenshot.png]      show who is in the team during a battle
+    python -m autoplay gui                              run the profiles from a page in the browser
     python -m autoplay cats battle                      F7: deploying cats on / off, F10: Catamin A on / off
     python -m autoplay cats expedition
     python -m autoplay cats team [screenshot.png]       show the cats, their forms and prices
@@ -99,6 +100,16 @@ def run_candy(args: argparse.Namespace) -> None:
     CandyCrush(tool).run()
 
 
+def run_gui(args: argparse.Namespace) -> None:
+    try:
+        from autoplay.gui.server import serve
+    except ModuleNotFoundError as error:
+        if error.name != "flask":
+            raise
+        raise SystemExit('The page needs Flask: python -m pip install -e ".[gui]"')
+    serve(args.port, open_browser=not args.no_browser)
+
+
 def show_board(screenshot: str | None) -> None:
     from autoplay.games.candy_crush.board import find_candies, find_move, format_board, to_grid
     screen = load_screen(screenshot)
@@ -156,6 +167,11 @@ def main(argv: list[str] | None = None) -> None:
     board = modes.add_parser("board", help="show the board and the next move")
     board.add_argument("screenshot", nargs="?", help="an image; leave out to look at the emulator")
     candy.set_defaults(run=run_candy)
+
+    gui = games.add_parser("gui", help="run Tower of Saviors profiles from a page in the browser")
+    gui.add_argument("--port", type=int, default=8765)
+    gui.add_argument("--no-browser", action="store_true", help="do not open the page")
+    gui.set_defaults(run=run_gui)
 
     args = parser.parse_args(argv)
     args.run(args)

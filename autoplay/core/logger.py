@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from typing import Literal
 
 
@@ -19,6 +20,8 @@ class Logger:
     # Two, because a retry often logs two messages in turn
     __recent: list[list] = []
     RECENT_LINES = 2
+    # Called with every message that is shown: the name of the logger, the level and the message
+    listeners: list[Callable[[str, str, str], None]] = []
 
     def __new__(cls, *args, **kwargs):
         if args[0] not in cls.__instances:
@@ -60,6 +63,8 @@ class Logger:
             self.show_warning = False
 
     def __log(self, method, message, color1: str = "", color2: str = ""):
+        for listener in Logger.listeners:
+            listener(self.name, method, str(message))
         log_str = f"{color1}[{self.name}] [{method}] {message}{color2}"
         recent = Logger.__recent
         for index, line in enumerate(recent):

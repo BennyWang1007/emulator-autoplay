@@ -18,6 +18,8 @@ class Config:
     tos_bundle_dir: Path = PROJECT_ROOT / "tos_assets/bundlev2"
     # Where screenshots taken by the scripts are saved
     screenshot_dir: Path = PROJECT_ROOT / "screenshots"
+    # Where the page saves how each run went
+    run_dir: Path = PROJECT_ROOT / "output/runs"
 
 
 def load_config(path: Path = LOCAL_CONFIG) -> Config:

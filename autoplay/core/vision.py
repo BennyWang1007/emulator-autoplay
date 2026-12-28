@@ -1,4 +1,6 @@
 """Finding templates on a screenshot. Needs no device, so it can be tested with saved images."""
+from dataclasses import dataclass
+
 import cv2
 from cv2.typing import MatLike
 
@@ -7,6 +9,17 @@ from autoplay.core.logger import Logger
 from autoplay.core.templates import Template
 
 MIN_BRIGHTNESS = 0.75       # compared with the template; behind a window it is 0.3 to 0.5
+
+
+@dataclass(frozen=True)
+class Match:
+    """A template that was found on the current screenshot, in pixels of the screenshot itself."""
+    name: str
+    score: float
+    x: int
+    y: int
+    width: int
+    height: int
 
 
 class Vision:
@@ -27,6 +40,8 @@ class Vision:
         self.found_pos: tuple[int, int] = (0, 0)
         self.found_size: tuple[int, int] = (0, 0)
         self.last_found_index: int = -1
+        self.found_score: float = 0.0
+        self.matches: list[Match] = []      # everything found on the current screenshot
 
         # Matching looks at shapes only, so a button that a window has darkened still matches.
         # When True, templates that are much darker on the screen than in their image are not found
@@ -35,6 +50,7 @@ class Vision:
     def set_screen(self, image: MatLike) -> None:
         """Use a full-size BGR screenshot for the searches that follow."""
         self.original_screen = image
+        self.matches = []
         self.process_screen()
 
     def process_screen(self) -> None:
@@ -114,6 +130,7 @@ class Vision:
             # print(f"{max_val=}")
             if max_val > self.threshold:
                 self.found = True
+                self.found_score = max_val
                 self.found_pos = (
                     max_loc[0] + template.shape[1] // 2 + scan_area.x1,
                     max_loc[1] + template.shape[0] // 2 + scan_area.y1
@@ -143,9 +160,16 @@ class Vision:
                     self.found = False
                     continue
                 self.last_found_index = i
+                self._remember_match(t)
                 self.on_template_found(t)
                 return True
         return False
+
+    def _remember_match(self, template: Template) -> None:
+        width, height = (round(size / self.scale_factor) for size in (template.width, template.height))
+        x, y = self.get_found_pos_unscaled()
+        self.matches.append(Match(template.name or template.path, round(self.found_score, 3),
+                                  x - width // 2, y - height // 2, width, height))
 
     def _is_dimmed(self, template: Template) -> bool:
         """Whether the template just found is much darker than its image."""
