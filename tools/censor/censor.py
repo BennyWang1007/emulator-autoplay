@@ -1,7 +1,7 @@
 """Cover private parts of the Tower of Saviors screenshots with one solid colour. See README.md.
 
     python tools/censor/censor.py            write covered images and previews to output/censor
-    python tools/censor/censor.py --apply    also replace the ones in tests/fixtures/tos
+    python tools/censor/censor.py --apply    also replace the ones in tests/fixtures/tos that changed
 
 The originals stay in screenshots/originals/tos, outside git. No mosaic or blur: the pixels are replaced.
 """
@@ -25,6 +25,12 @@ PRIVATE_TEXT = (r"uid", r"\d{1,3}(?:[,.]\d{3}){2,}", r"20\d\d-\d\d-\d\d")      #
 
 COLOR = (120, 60, 90)
 WIDTH, HEIGHT = 900, 1600
+
+# The smallest PNG without losing anything: about a quarter smaller than the default of OpenCV
+SAVE_OPTIONS = {
+    ".png": [cv2.IMWRITE_PNG_COMPRESSION, 9, cv2.IMWRITE_PNG_FILTER, cv2.IMWRITE_PNG_FILTER_NONE],
+    ".jpg": [cv2.IMWRITE_JPEG_QUALITY, 97],
+}
 
 # Tag: what it covers, as (left, top, right, bottom) on a 900x1600 screenshot
 RULES = {
@@ -168,7 +174,7 @@ def cover_all() -> None:
         assert image is not None and image.shape == (HEIGHT, WIDTH, 3), f"{name} is not a 900x1600 image"
         for left, top, right, bottom in boxes_of(name):
             image[top:bottom, left:right] = COLOR
-        cv2.imwrite(str(OUTPUT / "images" / name), image, [cv2.IMWRITE_JPEG_QUALITY, 97] if name.endswith("jpg") else [])
+        cv2.imwrite(str(OUTPUT / "images" / name), image, SAVE_OPTIONS[Path(name).suffix])
         write_preview(OUTPUT / "preview" / name, image, tags)
 
 
@@ -191,9 +197,23 @@ def find_private_text(folder: Path) -> list[str]:
                    for match in re.finditer(pattern, text.replace(" ", "").lower())})
 
 
+def replace_changed(source: Path, target: Path) -> list[str]:
+    """Copy the images that look different. The others stay as they are: git keeps every version of a file."""
+    changed = []
+    for path in sorted(source.iterdir()):
+        new, old = cv2.imread(str(path)), None
+        if (target / path.name).is_file():
+            old = cv2.imread(str(target / path.name))
+        assert new is not None, f"Cannot read {path}"
+        if old is None or not np.array_equal(old, new):
+            shutil.copy(path, target / path.name)
+            changed.append(path.name)
+    return changed
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Cover private parts of the test screenshots.")
-    parser.add_argument("--apply", action="store_true", help="replace the images in tests/fixtures/tos")
+    parser.add_argument("--apply", action="store_true", help="replace the images in tests/fixtures/tos that changed")
     apply = parser.parse_args().apply
     cover_all()
     print(f"Wrote {len(IMAGES)} images. Look at {OUTPUT / 'preview'}")
@@ -203,9 +223,8 @@ def main() -> None:
         raise SystemExit("Private text is still readable:\n" + "\n".join(found))
     print("No private text found")
     if apply:
-        for name in IMAGES:
-            shutil.copy(OUTPUT / "images" / name, FIXTURES / name)
-        print(f"Replaced the images in {FIXTURES}")
+        changed = replace_changed(OUTPUT / "images", FIXTURES)
+        print(f"Replaced {len(changed)} images in {FIXTURES}" + "".join(f"\n  {name}" for name in changed))
 
 
 if __name__ == "__main__":
