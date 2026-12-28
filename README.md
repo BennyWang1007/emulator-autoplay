@@ -5,8 +5,11 @@
 ```powershell
 python -m pip install -e ".[dev]"                  # 安裝套件；用 uv 的話是 uv sync --extra dev
 python -m autoplay.games.tos.sync_assets           # 從模擬器更新神魔卡圖，只處理新檔
+python -m autoplay.games.tos.card_names            # 從遊戲資源更新角色名稱與 id 的對應表 card_names.json
 python -m autoplay tos                             # 列出神魔的設定檔
 python -m autoplay tos 刷關_terry --max-plays 50   # F8 暫停／繼續，F9 結束
+python -m autoplay tos 討伐戰_天空龍_20261227 --max-plays 64 --max-potions 8
+python -m autoplay tos --team                      # 顯示戰鬥中隊伍的角色 id、名稱、技能能不能用
 python -m autoplay cats battle                      # 貓戰自動出貓，F7 開關出貓；F10 開關喵力達A（預設開，加 --no-use-catamin 就不用）
 python -m autoplay cats expedition                  # 加碼多多探險隊
 python -m autoplay cats team                        # 顯示目前隊伍的角色、等階、價格
@@ -32,6 +35,7 @@ python -m pytest                                   # 離線測試，不需要模
   - **技能-元素法陣**（六種符石圍成一圈）：`element_circle = ["water", "fire", "earth", "light", "dark", "heart"]`
   - 要選幾顆以畫面為準：填太少會重複最後一顆，填太多會提早停，兩種都會顯示警告
   - 其他要點的位置用 `taps = [[450, 670]]`，填螢幕座標
+- 開技能後會換卡圖的角色，新圖是另一個 id（60000 以上），要加進 `CardScreenAnalyzer.OTHER_LOOKS` 才認得出是同一位
 - 名詞：**組合技**是選單多出一個技能；**合體**是開技能後兩個角色合成一張卡；**吞併**是開技能後吃掉右方的角色，數量固定或用滑動決定。合體和吞併還不支援
 
 - 不填 `slot` 會自動找隊員位置；同一張卡有多張時用 `copy` 指定由左數來第幾張

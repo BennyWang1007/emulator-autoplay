@@ -1,3 +1,5 @@
+import cv2
+import numpy as np
 import pytest
 
 from autoplay.config import config
@@ -88,10 +90,113 @@ def test_finds_every_box_of_a_skill_menu(analyzer, load_image, filename, boxes):
     assert len(analyzer.find_skill_boxes()) == boxes
 
 
+DATE_TEAM = [("阿賴耶識", False), ("炎魔 ‧ 五河琴里", True), ("狂戰士 ‧ 八舞耶俱矢與八舞夕弦", False),
+             ("天使 ‧ 鳶一折紙", True), ("夢魘 ‧ 時崎狂三", True), ("帝釋天", False)]
+
+
+@pytest.mark.card_images
+@pytest.mark.parametrize("filename", ["date_low", "date_leader", "date_middle"])
+def test_recognises_cards_that_changed_their_picture(analyzer, load_image, filename):
+    """All in high spirits, every attribute, and the last two with another picture than before the battle."""
+    try:
+        analyzer.load_cards([name for name, _ in DATE_TEAM])
+    except FileNotFoundError as error:
+        pytest.skip(str(error))
+    screen = np.zeros((1600, 900, 3), np.uint8)
+    screen[570:725] = load_image(f"tos_card_effects/{filename}.png")
+    analyzer.set_screen(screen)
+    team = [(analyzer.name_to_id(name), ready) for name, ready in DATE_TEAM]
+    assert analyzer.get_member_ids_and_avails() == team
+    for card_id, _ in team:
+        matches = [analyzer.test_position_and_avail(slot, card_id) for slot in range(6)]
+        assert matches == [(card == card_id, card == card_id and ready) for card, ready in team]
+
+
+# The leader is left out: hearts float over this one as well
+TIRED_TEAM = {1: ("炎魔 ‧ 五河琴里", True), 2: ("狂戰士 ‧ 八舞耶俱矢與八舞夕弦", False), 3: ("瑪莉安貝爾與格蘭貝爾", True),
+              4: ("夢魘 ‧ 時崎狂三", True), 5: ("貪嗔癡愛 ‧ 潘金蓮", True)}
+
+
+@pytest.mark.card_images
+@pytest.mark.parametrize("filename, hidden", [("tired_fire", ()), ("tired_all", ()), ("tired_hidden", (3,))])
+def test_recognises_tired_cards(analyzer, load_image, filename, hidden):
+    """A red band sweeps up over them; its edge may hide a card, which must not look like a used skill."""
+    try:
+        analyzer.load_cards([name for name, _ in TIRED_TEAM.values()])
+    except FileNotFoundError as error:
+        pytest.skip(str(error))
+    screen = np.zeros((1600, 900, 3), np.uint8)
+    screen[570:725] = load_image(f"tos_card_effects/{filename}.png")
+    analyzer.set_screen(screen)
+    for card_slot, (name, ready) in TIRED_TEAM.items():
+        for slot in TIRED_TEAM:
+            here = slot == card_slot and slot not in hidden
+            assert analyzer.test_position_and_avail(slot, analyzer.name_to_id(name)) == (here, here and ready)
+
+
 def test_only_one_screen_waits_for_runes_to_be_tapped(analyzer, load_image):
     for path in sorted((FIXTURES / "tos").iterdir()):
         analyzer.set_screen(load_image(f"tos/{path.name}"))
         assert analyzer.is_tapping_runes() == (path.name == "skill_tap_runes.png"), path.name
+
+
+# ---- Cards in high spirits (亢奮): a green band sweeps down over them ----
+EXCITED = {2: "破厄天弓 ‧ 帝鴻", 3: "鯉躍天翔 ‧ 軒轅"}
+BANDS = ["no_band", "faint", "low", "lower", "high"]
+
+
+def show_excited(analyzer, load_image, name):
+    """The images hold only these two cards; put them back where they were on the screen."""
+    screen = np.zeros((1600, 900, 3), np.uint8)
+    screen[570:725, 300:600] = load_image(f"tos_card_effects/{name}.png")
+    analyzer.set_screen(screen)
+
+
+def check_excited(analyzer):
+    for card_slot, name in EXCITED.items():
+        for slot in EXCITED:
+            expected = (slot == card_slot, slot == card_slot)
+            assert analyzer.test_position_and_avail(slot, analyzer.name_to_id(name)) == expected
+
+
+@pytest.mark.parametrize("band", BANDS)
+def test_recognises_a_card_below_the_green_band(analyzer, load_image, band):
+    show_excited(analyzer, load_image, "no_band")
+    for slot, name in EXCITED.items():
+        box = analyzer.card_safezone_boxes[slot]
+        card = analyzer.screen[box.y1:box.y2, box.x1:box.x2].copy()
+        analyzer.template_safezone_blur_cache[analyzer.name_to_id(name)] = cv2.GaussianBlur(card, (5, 5), 0)
+    show_excited(analyzer, load_image, band)
+    check_excited(analyzer)
+
+
+@pytest.mark.card_images
+@pytest.mark.parametrize("band", BANDS)
+def test_recognises_the_card_image_below_the_green_band(analyzer, load_image, band):
+    try:
+        analyzer.load_cards(EXCITED.values())
+    except FileNotFoundError as error:
+        pytest.skip(str(error))
+    show_excited(analyzer, load_image, band)
+    check_excited(analyzer)
+
+
+@pytest.mark.card_images
+@pytest.mark.parametrize("filename", ["all_band", "all_leader_flash"])
+def test_recognises_a_whole_team_in_high_spirits(analyzer, load_image, filename):
+    tyr, odin, dihong, xuanyuan = "超然焚烈· 提爾", "眾生天命 ‧ 主神奧丁", EXCITED[2], EXCITED[3]
+    try:
+        analyzer.load_cards([tyr, odin, dihong, xuanyuan])
+    except FileNotFoundError as error:
+        pytest.skip(str(error))
+    screen = np.zeros((1600, 900, 3), np.uint8)
+    screen[570:725] = load_image(f"tos_card_effects/{filename}.png")
+    analyzer.set_screen(screen)
+    # The two in the middle have just used their energy, so they are lower and cannot be used
+    team = [(tyr, True), (odin, True), (dihong, False), (xuanyuan, False), (None, False), (tyr, True)]
+    for name in (tyr, odin, dihong, xuanyuan):
+        matches = [analyzer.test_position_and_avail(slot, analyzer.name_to_id(name)) for slot in range(6)]
+        assert matches == [(card == name, card == name and ready) for card, ready in team]
 
 
 @pytest.mark.parametrize("start, end, grid_route", [

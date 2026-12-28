@@ -42,6 +42,7 @@ CANCEL_BUTTON_X = 616       # in a skill menu, next to the confirm button
 # Where the runes are in the circle (元素法陣) that some skills open
 CIRCLE_RUNES = {"water": (449, 409), "fire": (782, 645), "light": (653, 1035),
                 "dark": (245, 1035), "earth": (115, 645), "heart": (449, 752)}
+HIDDEN_LOOKS = 5            # how often to look again for a card that something covers for a moment
 MAX_PICKS = 12              # no skill asks for this many runes
 
 STUCK_SCREENS = 5
@@ -286,12 +287,25 @@ class Farm:
                 self.sleep(0.5)
         self.sleep(skill.wait)
         if not skill.choose:
-            self.tool.screencap()
-            self.analyzer.set_screen(self.tool.original_screen)
-            if not self.analyzer.is_skill_on(slot) if skill.toggle else self._skill_ready():
+            if not self._skill_started(skill, slot):
                 self.logger.warning(f"The skill of {skill.card} did not start, trying again")
                 return
         self._skill_done()
+
+    def _skill_started(self, skill: Skill, slot: int) -> bool:
+        """A card that cannot be seen tells nothing, so look again before believing that its skill was used."""
+        for _ in range(HIDDEN_LOOKS):
+            self.tool.screencap()
+            self.analyzer.set_screen(self.tool.original_screen)
+            if skill.toggle:
+                return self.analyzer.is_skill_on(slot)
+            found, ready = self.analyzer.test_position_and_avail(slot, self.analyzer.name_to_id(skill.card))
+            if found:
+                return not ready
+            if self.tool.quit:
+                break
+            self.sleep(0.3)
+        return True     # it may have another picture now, or the battle is over
 
     def _tapping_runes(self) -> bool:
         self.analyzer.set_screen(self.tool.original_screen)

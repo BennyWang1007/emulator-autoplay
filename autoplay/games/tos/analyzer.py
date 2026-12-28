@@ -40,6 +40,9 @@ class ScreenResolutionConfig(TypedDict, total=True):
 
 class CardScreenAnalyzer:
     MATCHING_THRESHOLD: float = 0.8
+    # For cards in the team during a battle. The leader sometimes flashes white and then scores only 0.79;
+    # cards of other characters reach at most 0.7
+    MEMBER_THRESHOLD: float = 0.75
     TOS_ASSETS_TEXTURE2D_PATH: str = str(config.tos_card_dir)
 
     SUPPORTED_SCREEN_SIZES: list[tuple[int, int]] = [(900, 1600)]
@@ -66,7 +69,24 @@ class CardScreenAnalyzer:
         "海馬瀨人&青眼白龍": 11262,
         "武藤遊戲&破壞龍鋼多拉": 11265,
         "盜賊基斯&左輪手槍龍": 11276,
+        "超然焚烈· 提爾": 2002,
+        "眾生天命 ‧ 主神奧丁": 6127,
+        "破厄天弓 ‧ 帝鴻": 10842,
+        "鯉躍天翔 ‧ 軒轅": 10841,
+        "炎魔 ‧ 五河琴里": 11324,
+        "狂戰士 ‧ 八舞耶俱矢與八舞夕弦": 11334,
+        "天使 ‧ 鳶一折紙": 11338,
+        "夢魘 ‧ 時崎狂三": 11330,
+        "瑪莉安貝爾與格蘭貝爾": 10753,
+        "貪嗔癡愛 ‧ 潘金蓮": 10620,
     }
+    # Some cards change their picture during a battle, for example after a skill. The new picture has an id of
+    # its own, 60000 and up. The game files do not tell whose it is, so add it here
+    OTHER_LOOKS: dict[int, tuple[int, ...]] = {
+        11129: (60189,),        # 帝釋天, with black hair
+        11330: (60225,),        # 時崎狂三
+    }
+    BASE_LOOK: dict[int, int] = {look: card for card, looks in OTHER_LOOKS.items() for look in looks}
     # COLEADER_X = {
     #     (900, 1600): 32
     # }
@@ -222,11 +242,12 @@ class CardScreenAnalyzer:
             card_id = self.NAME_TO_ID.get(name)
             if card_id is None:
                 raise ValueError(f"Unknown card {name!r}; add it to CardScreenAnalyzer.NAME_TO_ID")
-            path = os.path.join(self.TOS_ASSETS_TEXTURE2D_PATH, f"{card_id:04d}i.png")
-            result = self.load_and_process_template(path, self.icon_size, self.get_card_safezone_template)
-            if result is None:
-                raise FileNotFoundError(f"No usable image of {name} at {path}")
-            self.template_safezone_cache[card_id], self.template_safezone_blur_cache[card_id] = result
+            for look in (card_id, *self.OTHER_LOOKS.get(card_id, ())):
+                path = os.path.join(self.TOS_ASSETS_TEXTURE2D_PATH, f"{look:04d}i.png")
+                result = self.load_and_process_template(path, self.icon_size, self.get_card_safezone_template)
+                if result is None:
+                    raise FileNotFoundError(f"No usable image of {name} at {path}")
+                self.template_safezone_cache[look], self.template_safezone_blur_cache[look] = result
 
     def get_card_safezone_template(self, card_image: MatLike) -> MatLike:
         screen_size: tuple[int, int] = self.screen_size
@@ -252,34 +273,28 @@ class CardScreenAnalyzer:
     # ---------------------
     @timeit
     def get_member_ids_and_avails(self) -> list[tuple[int, bool]]:
+        """Who is at each position of the team, out of all cards that are loaded; -1 for nobody known."""
+        ids = np.array(list(self.template_safezone_blur_cache))
+        cards = np.stack([self._restore(template).ravel() for template in self.template_safezone_blur_cache.values()])
+        cards /= np.linalg.norm(cards, axis=1, keepdims=True) + 1e-6
+
         results: list[tuple[int, bool]] = []
-
-        safezones: list[Box] = self.card_safezone_boxes
-        unavails: list[Box] = self.card_safezone_boxes_unavail
-
-        for safezone, unavail_zone in zip(safezones, unavails):
-            img_safe: MatLike = cv2.GaussianBlur(self.screen[safezone.y1:safezone.y2, safezone.x1:safezone.x2], (5, 5), 0)
-            img_unavail: MatLike = cv2.GaussianBlur(self.screen[unavail_zone.y1:unavail_zone.y2, unavail_zone.x1:unavail_zone.x2], (5, 5), 0)
-            max_val: float = 0.0
-            card_id: int = -1
-            avail: bool = True
-
-            for cid, tmpl_blur in self.template_safezone_blur_cache.items():
-                res_avail: MatLike = cv2.matchTemplate(img_safe, tmpl_blur, cv2.TM_CCOEFF_NORMED)
-                res_unavail: MatLike = cv2.matchTemplate(img_unavail, tmpl_blur, cv2.TM_CCOEFF_NORMED)
-                _, max_a, _, _ = cv2.minMaxLoc(res_avail)
-                _, max_u, _, _ = cv2.minMaxLoc(res_unavail)
-
-                if max_a > max_val:
-                    max_val, card_id, avail = max_a, cid, True
-                if max_u > max_val:
-                    max_val, card_id, avail = max_u, cid, False
-
-            if max_val >= self.MATCHING_THRESHOLD:
-                results.append((card_id, avail))
-            else:
+        for boxes in zip(self.card_safezone_boxes, self.card_safezone_boxes_unavail):
+            seen = np.stack([self._restore(self._blurred(box)).ravel() for box in boxes])
+            seen /= np.linalg.norm(seen, axis=1, keepdims=True) + 1e-6
+            scores = cards @ seen.T
+            best = scores.max()
+            if best < self.MATCHING_THRESHOLD:
                 results.append((-1, False))
+                continue
+            # Some cards share a picture: prefer one that is known by name, then the newest
+            candidates = {self.BASE_LOOK.get(int(card), int(card)) for card in ids[scores.max(axis=1) >= best - 0.002]}
+            card_id = max(candidates, key=lambda card: (card in self.NAME_TO_ID.values(), card))
+            results.append((card_id, bool(scores[:, 0].max() >= scores[:, 1].max())))
         return results
+
+    def _blurred(self, box: Box) -> MatLike:
+        return cv2.GaussianBlur(self.screen[box.y1:box.y2, box.x1:box.x2], (5, 5), 0)
 
     def test_similarity_at_pos_with_id(self, pos_index: int, card_id: int) -> tuple[float, float]:
         safezone: Box = self.card_safezone_boxes[pos_index]
@@ -289,15 +304,38 @@ class CardScreenAnalyzer:
         img_unavail: MatLike = cv2.GaussianBlur(self.screen[unavail.y1:unavail.y2, unavail.x1:unavail.x2], (5, 5), 0)
         tmpl: MatLike = self.template_safezone_blur_cache[card_id]
 
-        res_a: MatLike = cv2.matchTemplate(img_avail, tmpl, cv2.TM_CCOEFF_NORMED)
-        res_u: MatLike = cv2.matchTemplate(img_unavail, tmpl, cv2.TM_CCOEFF_NORMED)
-        _, max_a, _, _ = cv2.minMaxLoc(res_a)
-        _, max_u, _, _ = cv2.minMaxLoc(res_u)
-        return max_a, max_u
+        return self._similarity(img_avail, tmpl), self._similarity(img_unavail, tmpl)
+
+    @staticmethod
+    def _similarity(image: MatLike, template: MatLike) -> float:
+        """
+        How alike two images of the same size are, from -1 to 1, whatever coloured light passes over them.
+
+        A card in high spirits (亢奮) has a green band sweeping down over it, a tired one (疲憊) a red band
+        sweeping up. It mixes one colour into the card, as strongly as it likes in each row. That leaves the
+        same picture, only weaker and shifted, so every row is brought back to the same average and contrast.
+        Green is ignored because the green band often leaves nothing of it.
+        """
+        a, b = CardScreenAnalyzer._restore(image), CardScreenAnalyzer._restore(template)
+        return float((a * b).sum() / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-6))
+
+    @staticmethod
+    def _restore(pixels: MatLike) -> np.ndarray:
+        rows = pixels[:, :, [0, 2]].astype(np.float32)
+        rows -= rows.mean(axis=1, keepdims=True)
+        contrast = np.sqrt((rows ** 2).mean(axis=(1, 2), keepdims=True))
+        return rows / (contrast + 6)        # so that the noise of a plain row stays small
 
     def test_position_and_avail(self, pos_index: int, card_id: int) -> tuple[bool, bool]:
-        val_a, val_u = self.test_similarity_at_pos_with_id(pos_index, card_id)
-        if val_a < self.MATCHING_THRESHOLD and val_u < self.MATCHING_THRESHOLD:
+        """
+        Whether the card is at this position, whatever it looks like now, and whether it can use a skill.
+
+        (False, False) may also mean that it is hidden for a moment: the edge of a red band is nearly solid.
+        """
+        val_a, val_u = max((self.test_similarity_at_pos_with_id(pos_index, look)
+                            for look in (card_id, *self.OTHER_LOOKS.get(card_id, ()))
+                            if look in self.template_safezone_blur_cache), key=max, default=(-1.0, -1.0))
+        if max(val_a, val_u) < self.MEMBER_THRESHOLD:
             return False, False
         return True, val_a >= val_u
 

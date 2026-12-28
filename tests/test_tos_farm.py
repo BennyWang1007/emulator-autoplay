@@ -57,6 +57,8 @@ class FakeAnalyzer(CardScreenAnalyzer):
         self.cooldown_cards = set()
         self.toggle_taps = {}       # slot: taps still needed to switch the skill on
         self.on_cooldown = set()
+        self.hidden_looks = 0       # after a tap, how often the cards cannot be seen
+        self.hidden = 0
         self.missing = set()        # cards that are not in the team before a battle
 
     def tapped(self, x, y):
@@ -64,6 +66,7 @@ class FakeAnalyzer(CardScreenAnalyzer):
                 if (x, y) == self.grid_to_coords((slot, -1)) and card in self.cooldown_cards}
         for slot in self.toggle_taps:
             self.toggle_taps[slot] -= (x, y) == self.grid_to_coords((slot, -1))
+        self.hidden = self.hidden_looks
         self.on_cooldown |= used
         self.ready -= used
 
@@ -74,6 +77,9 @@ class FakeAnalyzer(CardScreenAnalyzer):
         return self.double_skills
 
     def test_position_and_avail(self, pos_index, card_id):
+        if self.hidden:
+            self.hidden -= 1
+            return False, False
         ready = (pos_index, card_id) in self.ready
         return ready or (pos_index, card_id) in self.on_cooldown, ready
 
@@ -100,7 +106,7 @@ class FarmTool(FakeTool):
 
 @pytest.fixture
 def play(load_image):
-    def play(profile, *screens, ready=(), double_skills=(False, False), cooldown=(), toggles=None, missing=(), **overrides):
+    def play(profile, *screens, ready=(), double_skills=(False, False), cooldown=(), toggles=None, missing=(), hidden_looks=0, **overrides):
         profile = load_profile(profile) if isinstance(profile, str) else profile
         tool = FarmTool(load_image(BATTLE) * 0 if screen is None else load_image(screen) for screen in screens)
         analyzer = FakeAnalyzer()
@@ -110,6 +116,7 @@ def play(load_image):
         analyzer.cooldown_cards = set(map(analyzer.name_to_id, cooldown))
         tool.on_tap = analyzer.tapped
         analyzer.missing = set(missing)
+        analyzer.hidden_looks = hidden_looks
         analyzer.toggle_taps = dict(toggles or {})
         farm = Farm(tool, replace(profile, **overrides), analyzer, sleep=lambda seconds: None)
         farm.run()
@@ -308,6 +315,15 @@ def test_never_confirms_a_window_that_is_not_a_skill_menu(play):
     farm, tool = play(profile, None, NO_STAMINA, ready=[(1, "terry")])
     assert tool.clicks == [(225, 695)]
     assert farm.next_skill == 0
+
+
+@pytest.mark.parametrize("cooldown, taps", [((), 2), (("terry",), 1)])
+def test_a_card_hidden_after_the_tap_is_looked_at_again(play, cooldown, taps):
+    """Without looking again, a tap that did nothing would count as a used skill."""
+    profile = Profile("test", "terry", skills=(Skill("terry", slot=1), Skill("terry", slot=2)))
+    farm, tool = play(profile, *[None] * (1 + 3) * taps, ready=[(1, "terry")], cooldown=cooldown, hidden_looks=2)
+    assert tool.clicks == [(225, 695)] * taps
+    assert farm.next_skill == (1 if cooldown else 0)
 
 
 # ---- What follows a skill: runes to tap on the board, or to pick in a circle ----

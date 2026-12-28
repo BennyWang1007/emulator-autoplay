@@ -2,6 +2,7 @@
 
     python -m autoplay tos                              list the profiles
     python -m autoplay tos 刷關_terry --max-plays 50
+    python -m autoplay tos --team [screenshot.png]      show who is in the team during a battle
     python -m autoplay cats battle                      F7: deploying cats on / off, F10: Catamin A on / off
     python -m autoplay cats expedition
     python -m autoplay cats team [screenshot.png]       show the cats, their forms and prices
@@ -9,12 +10,16 @@
     python -m autoplay candy board [screenshot.png]     show the board and the next move
 """
 import argparse
+from collections import Counter
 from dataclasses import replace
 
 # The games are imported when needed: they load images and the adb libraries
 
 
 def run_tos(args: argparse.Namespace) -> None:
+    if args.team is not None:
+        show_tos_team(args.team or None)
+        return
     from autoplay.games.tos.profile import available_profiles, load_profile
     if args.profile is None:
         print("\n".join(available_profiles()))
@@ -30,6 +35,24 @@ def run_tos(args: argparse.Namespace) -> None:
     from autoplay.games.tos.farm import Farm
     print("F8: pause / resume, F9: exit")
     Farm(ScriptTool(scale_factor=0.5), profile).run()
+
+
+def show_tos_team(screenshot: str | None) -> None:
+    import json
+
+    from autoplay.games.tos.analyzer import CardScreenAnalyzer
+    from autoplay.games.tos.card_names import CARD_NAMES
+    names = json.loads(CARD_NAMES.read_text(encoding="utf-8"))
+    analyzer = CardScreenAnalyzer((900, 1600), dont_load_templates=True)
+    analyzer.load_all_card_safezone_templates()
+    # Lights and hearts may cover a card for a moment, so go by what most screenshots of the emulator show
+    looks = []
+    for _ in range(1 if screenshot else 5):
+        analyzer.set_screen(load_screen(screenshot))
+        looks.append(analyzer.get_member_ids_and_avails())
+    for index, seen in enumerate(zip(*looks)):
+        card_id, ready = Counter([look for look in seen if look[0] != -1] or [(-1, False)]).most_common(1)[0][0]
+        print(f"{index}: " + ("-" if card_id == -1 else f"{card_id} {names.get(str(card_id), '(no name)')}{'' if ready else ', not ready'}"))
 
 
 def run_cats(args: argparse.Namespace) -> None:
@@ -109,6 +132,8 @@ def main(argv: list[str] | None = None) -> None:
     tos.add_argument("profile", nargs="?", help="level and team; leave out to list them")
     tos.add_argument("--max-plays", type=int, help="override the profile")
     tos.add_argument("--max-potions", type=int, help="override the profile")
+    tos.add_argument("--team", nargs="?", const="", metavar="SCREENSHOT",
+                     help="show who is in the team during a battle: in an image, or in the emulator")
     tos.set_defaults(run=run_tos)
 
     cats = games.add_parser("cats", help="The Battle Cats")
