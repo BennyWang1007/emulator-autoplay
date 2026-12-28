@@ -94,6 +94,7 @@ class Farm:
         self.next_skill = 0
         self.picking = False            # the last skill was used, and still has to ask for runes
         self.card_slots: dict[str, list[int]] = {}
+        self.unseen = 0                 # how often in a row the card of the next skill was not where it was before
         self.chrono_moved = False
         self.stuck_screens = 0
         self.coleader_searches = 0
@@ -235,13 +236,18 @@ class Farm:
         if skill.slot is not None:
             return skill.slot
         # Remembered for the whole battle, so copies keep their number when a card changes its looks
-        if skill.card not in self.card_slots:
-            card_id = self.analyzer.name_to_id(skill.card)
-            slots = [slot for slot in range(6) if self.analyzer.test_position_and_avail(slot, card_id)[0]]
-            if len(slots) < max(other.copy for other in self.profile.skills if other.card == skill.card):
-                return None
-            self.card_slots[skill.card] = slots
+        if skill.card not in self.card_slots and not self._find_card(skill.card):
+            return None
         return self.card_slots[skill.card][skill.copy - 1]
+
+    def _find_card(self, card: str) -> bool:
+        """Remember where all copies of the card are; False, and nothing changes, while some cannot be seen."""
+        card_id = self.analyzer.name_to_id(card)
+        slots = [slot for slot in range(6) if self.analyzer.test_position_and_avail(slot, card_id)[0]]
+        if len(slots) < max(skill.copy for skill in self.profile.skills if skill.card == card):
+            return False
+        self.card_slots[card] = slots
+        return True
 
     def _skill_ready(self) -> bool:
         skill = self.profile.skills[self.next_skill]
@@ -249,7 +255,16 @@ class Farm:
             return self.tool.find_template_from_screen(self.templates["health_bar_icon"])
         slot = self._slot_of(skill)
         card_id = self.analyzer.name_to_id(skill.card)
-        if slot is None or self.analyzer.test_position_and_avail(slot, card_id) != (True, True):
+        if slot is None:
+            return False
+        found, ready = self.analyzer.test_position_and_avail(slot, card_id)
+        self.unseen = 0 if found else self.unseen + 1
+        # When cards merge, the others move. A light may also hide a card for a moment, so do not look at once
+        if self.unseen >= HIDDEN_LOOKS and skill.slot is None and self._find_card(skill.card):
+            slot = self.card_slots[skill.card][skill.copy - 1]
+            found, ready = self.analyzer.test_position_and_avail(slot, card_id)
+            self.unseen = 0
+        if not (found and ready):
             return False
         # Cards with a double skill show one icon for each skill that is ready
         icons = self.analyzer.test_double_skill_avail(slot)

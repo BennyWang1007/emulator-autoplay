@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from autoplay.config import config
-from autoplay.games.tos.analyzer import CardScreenAnalyzer
+from autoplay.games.tos.analyzer import CardScreenAnalyzer, MergedCard
 from conftest import FIXTURES
 
 FULL_TEAM = "tos/battle_terry_emilia.png"
@@ -278,3 +278,54 @@ def test_move_swapped_the_runes_on_a_real_board(analyzer, load_image):
 
     assert max(difference((0, 0), (0, 1)), difference((0, 1), (0, 0)), difference((0, 2), (0, 2))) < 15
     assert min(difference((0, 0), (0, 0)), difference((0, 1), (0, 1))) > 50
+
+
+def test_a_picture_belongs_to_one_card():
+    groups = CardScreenAnalyzer.OTHER_LOOKS, CardScreenAnalyzer.MERGED_LOOKS
+    looks = [look for group in groups for card_looks in group.values() for look in card_looks]
+    assert len(looks) == len(set(looks)) == len(CardScreenAnalyzer.BASE_LOOK)
+    assert not set(looks) & {card for group in groups for card in group}
+
+
+# ---- Cards that fill several positions ----
+def show_team(analyzer, image):
+    screen = np.zeros((1600, 900, 3), np.uint8)
+    screen[570:725] = image
+    analyzer.set_screen(screen)
+
+
+@pytest.mark.card_images
+@pytest.mark.parametrize("lower", [0, 10])      # a card that is not ready is 10 pixels lower
+def test_recognises_a_merged_card(analyzer, load_image, lower):
+    exodia = "被封印的艾克佐迪亞"
+    try:
+        analyzer.load_cards([exodia])
+    except FileNotFoundError as error:
+        pytest.skip(str(error))
+    team = load_image("tos_card_effects/merged_exodia.png")
+    team[lower:, :745] = team[:len(team) - lower, :745].copy()
+    show_team(analyzer, team)
+    ready = lower == 0
+    assert analyzer.find_merged_cards() == [MergedCard(slot=0, cells=5, look=60203, card_id=11277, ready=ready)]
+    assert analyzer.get_member_ids_and_avails() == [(11277, ready)] * 5 + [(11277, True)]
+    # It is where it begins; the last one is the co-leader, who did not merge
+    matches = [analyzer.test_position_and_avail(slot, 11277) for slot in range(6)]
+    assert matches == [(True, ready), *[(False, False)] * 4, (True, True)]
+
+
+@pytest.mark.card_images
+def test_finds_no_merged_card_on_other_screens(analyzer, load_image):
+    if not config.tos_card_dir.is_dir():
+        pytest.skip(f"card images not found in {config.tos_card_dir}")
+    for path in config.tos_card_dir.glob("[0-9]*[0-9].png"):
+        if path.stem.isdigit() and len(path.stem) in (4, 5):
+            analyzer._load_merged(int(path.stem))
+    assert len(analyzer.merged_cache) >= 77
+    for path in sorted((FIXTURES / "tos_card_effects").iterdir()):
+        image = load_image(f"tos_card_effects/{path.name}")
+        if image.shape[1] == 900 and path.stem != "merged_exodia":
+            show_team(analyzer, image)
+            assert analyzer.find_merged_cards() == [], path.name
+    for path in sorted((FIXTURES / "tos").glob("*battle*")):
+        analyzer.set_screen(load_image(f"tos/{path.name}"))
+        assert analyzer.find_merged_cards() == [], path.name

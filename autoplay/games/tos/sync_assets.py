@@ -24,7 +24,8 @@ from autoplay.config import config
 
 DEVICE_BUNDLE_DIR = "/sdcard/Android/data/com.madhead.tos.zh.ex/files/bundlev2"
 BUNDLE_NAME = re.compile(r"[0-9A-F]{40}")
-CARD_ICONS = r"\d+i"
+# 1234i is one card, 1234 the same card over several positions of the team
+CARD_ICONS = r"\d+i|\d{4,5}"
 # Many bundles have their Unity version stripped; the others state their own
 FALLBACK_UNITY_VERSION = "2022.3.36f1"
 PULL_BATCH = 200  # Keeps the adb command line short enough

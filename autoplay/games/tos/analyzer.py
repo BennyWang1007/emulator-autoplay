@@ -1,7 +1,9 @@
 import concurrent.futures
 import os
+import re
 import threading
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from typing import TypedDict
 
 import cv2
@@ -17,6 +19,16 @@ from autoplay.games.tos import ASSET_DIR
 POINT_TYPE = tuple[int, int]
 
 SKILL_BOX_BELOW_INFO = 134     # from the top of the "i" to about the middle of its box
+
+
+@dataclass(frozen=True)
+class MergedCard:
+    """A card that fills several positions of the team, because it merged with others (合體) or ate them (吞併)."""
+    slot: int           # the leftmost position
+    cells: int          # how many positions
+    look: int           # id of the picture
+    card_id: int        # whose picture it is
+    ready: bool
 
 
 class ScreenResolutionConfig(TypedDict, total=True):
@@ -79,14 +91,27 @@ class CardScreenAnalyzer:
         "夢魘 ‧ 時崎狂三": 11330,
         "瑪莉安貝爾與格蘭貝爾": 10753,
         "貪嗔癡愛 ‧ 潘金蓮": 10620,
+        "被封印的艾克佐迪亞": 11277,
     }
     # Some cards change their picture during a battle, for example after a skill. The new picture has an id of
-    # its own, 60000 and up. The game files do not tell whose it is, so add it here
+    # its own, 60000 and up. The game files do not tell whose it is, so add it here; more about them in CARDS.md
     OTHER_LOOKS: dict[int, tuple[int, ...]] = {
-        11129: (60189,),        # 帝釋天, with black hair
-        11330: (60225,),        # 時崎狂三
+        11029: (60163, 60164),                  # 第七王子 ‧ 洛伊德
+        11031: (60165,),                        # 毒蛾 ‧ 蓮
+        11043: (60166, 60167),                  # 三重詠唱 ‧ 洛伊德, nearly the same pictures as 60163 and 60164
+        11129: (60189,),                        # 最勝龍雷 ‧ 帝釋天, with black hair
+        11247: (60211, 60212, 60214, 60215),    # 無垠星河 ‧ 圖靈與百慕達
+        11273: (60210,),                        # 城之內克也＆閃電之戰士 吉爾福德
+        11330: (60225,),                        # 夢魘 ‧ 時崎狂三
     }
-    BASE_LOOK: dict[int, int] = {look: card for card, looks in OTHER_LOOKS.items() for look in looks}
+    # Pictures over several positions, other than those with the id of the card itself
+    MERGED_LOOKS: dict[int, tuple[int, ...]] = {
+        6728: (60221, 60222, 60223, 60224),     # 超越奇點 ‧ 圖靈與百慕達, by how many positions it fills
+        11258: (60217, 60218, 60219, 60220),    # 無垠星河 ‧ 圖靈與百慕達 (同調), likewise
+        11277: (60203,),                        # 被封印的艾克佐迪亞
+    }
+    BASE_LOOK: dict[int, int] = {look: card for all_looks in (OTHER_LOOKS, MERGED_LOOKS)
+                                 for card, looks in all_looks.items() for look in looks}
     # COLEADER_X = {
     #     (900, 1600): 32
     # }
@@ -125,6 +150,7 @@ class CardScreenAnalyzer:
 
         self.template_safezone_cache: dict[int, MatLike] = {}
         self.template_safezone_blur_cache: dict[int, MatLike] = {}
+        self.merged_cache: dict[int, tuple[int, MatLike]] = {}      # id: positions it fills, blurred safe zone
         self.templates_ready: bool = False
         self.dont_load_templates: bool = dont_load_templates
 
@@ -147,6 +173,7 @@ class CardScreenAnalyzer:
 
         self.template_safezone_cache = {}
         self.template_safezone_blur_cache = {}
+        self.merged_cache = {}
         self.templates_ready = False
         self._loader_thread = None
 
@@ -231,6 +258,10 @@ class CardScreenAnalyzer:
                     continue
                 templates[cid], blurred[cid] = result
 
+        for fname in os.listdir(self.TOS_ASSETS_TEXTURE2D_PATH):
+            if re.fullmatch(r"\d{4,5}\.png", fname):
+                self._load_merged(int(fname[:-4]))
+
         self.template_safezone_cache = templates
         self.template_safezone_blur_cache = blurred
         print(f"Loaded {len(templates)} card templates.")
@@ -248,6 +279,24 @@ class CardScreenAnalyzer:
                 if result is None:
                     raise FileNotFoundError(f"No usable image of {name} at {path}")
                 self.template_safezone_cache[look], self.template_safezone_blur_cache[look] = result
+            for look in (card_id, *self.MERGED_LOOKS.get(card_id, ())):
+                if not self._load_merged(look) and look != card_id:
+                    raise FileNotFoundError(f"No picture of {name} over several positions, {look:04d}.png; run sync_assets")
+
+    def _load_merged(self, look: int) -> bool:
+        """Load the picture of a card over several positions, if there is one: 160 pixels for each position."""
+        path = os.path.join(self.TOS_ASSETS_TEXTURE2D_PATH, f"{look:04d}.png")
+        image = cv2.imread(path) if os.path.isfile(path) else None
+        if image is None or image.shape[0] != 160 or image.shape[1] % 160 or image.shape[1] < 320:
+            return False
+        cells = image.shape[1] // 160
+        # On the screen it also fills the gaps between the positions
+        width = self.card_lefts[cells - 1] - self.card_lefts[0] + self.icon_size
+        image = cv2.resize(image, (width, self.icon_size), interpolation=cv2.INTER_AREA)
+        height = self.SCREEN_CONFIGS[self.screen_size]["card_safezone_size"][1]
+        safezone = image[self.safezone_dy:self.safezone_dy + height, self.safezone_dx:width - self.safezone_dx]
+        self.merged_cache[look] = cells, cv2.GaussianBlur(safezone, (5, 5), 0)
+        return True
 
     def get_card_safezone_template(self, card_image: MatLike) -> MatLike:
         screen_size: tuple[int, int] = self.screen_size
@@ -291,7 +340,36 @@ class CardScreenAnalyzer:
             candidates = {self.BASE_LOOK.get(int(card), int(card)) for card in ids[scores.max(axis=1) >= best - 0.002]}
             card_id = max(candidates, key=lambda card: (card in self.NAME_TO_ID.values(), card))
             results.append((card_id, bool(scores[:, 0].max() >= scores[:, 1].max())))
+        for merged in self.find_merged_cards():
+            results[merged.slot:merged.slot + merged.cells] = [(merged.card_id, merged.ready)] * merged.cells
         return results
+
+    def find_merged_cards(self) -> list[MergedCard]:
+        """The cards that fill several positions, from left to right, out of those that are loaded."""
+        found = []
+        for look, (cells, _) in self.merged_cache.items():
+            for slot in range(len(self.card_lefts) - cells + 1):
+                available, unavailable = self._merged_similarity(slot, look)
+                score = max(available, unavailable)
+                if score >= self.MATCHING_THRESHOLD:
+                    found.append((score, MergedCard(slot, cells, look, self.BASE_LOOK.get(look, look), available >= unavailable)))
+        # Some pictures are nearly the same: keep the best one at each place
+        best: list[MergedCard] = []
+        for _, card in sorted(found, key=lambda item: item[0], reverse=True):
+            if all(card.slot + card.cells <= other.slot or other.slot + other.cells <= card.slot for other in best):
+                best.append(card)
+        return sorted(best, key=lambda card: card.slot)
+
+    def _merged_similarity(self, slot: int, look: int) -> tuple[float, float]:
+        """Like test_similarity_at_pos_with_id, for a card that starts at this position and fills several."""
+        cells, template = self.merged_cache[look]
+        if slot + cells > len(self.card_lefts):
+            return -1.0, -1.0
+        available, unavailable = self.card_safezone_boxes[slot], self.card_safezone_boxes_unavail[slot]
+        width, height = template.shape[1], template.shape[0]
+        a, u = (self._similarity(self._blurred(Box(box.x1, box.y1, width, height, width_height=True)), template)
+                for box in (available, unavailable))
+        return a, u
 
     def _blurred(self, box: Box) -> MatLike:
         return cv2.GaussianBlur(self.screen[box.y1:box.y2, box.x1:box.x2], (5, 5), 0)
@@ -332,9 +410,12 @@ class CardScreenAnalyzer:
 
         (False, False) may also mean that it is hidden for a moment: the edge of a red band is nearly solid.
         """
-        val_a, val_u = max((self.test_similarity_at_pos_with_id(pos_index, look)
-                            for look in (card_id, *self.OTHER_LOOKS.get(card_id, ()))
-                            if look in self.template_safezone_blur_cache), key=max, default=(-1.0, -1.0))
+        scores = [self.test_similarity_at_pos_with_id(pos_index, look)
+                  for look in (card_id, *self.OTHER_LOOKS.get(card_id, ())) if look in self.template_safezone_blur_cache]
+        # A card that fills several positions is at the leftmost
+        scores += [self._merged_similarity(pos_index, look)
+                   for look in (card_id, *self.MERGED_LOOKS.get(card_id, ())) if look in self.merged_cache]
+        val_a, val_u = max(scores, key=max, default=(-1.0, -1.0))
         if max(val_a, val_u) < self.MEMBER_THRESHOLD:
             return False, False
         return True, val_a >= val_u

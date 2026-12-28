@@ -1,6 +1,7 @@
 """The Tower of Saviors rules, played against real screenshots with a fake device."""
 from dataclasses import replace
 
+import numpy as np
 import pytest
 
 from autoplay.core.templates import TemplateManifest
@@ -324,6 +325,33 @@ def test_a_card_hidden_after_the_tap_is_looked_at_again(play, cooldown, taps):
     farm, tool = play(profile, *[None] * (1 + 3) * taps, ready=[(1, "terry")], cooldown=cooldown, hidden_looks=2)
     assert tool.clicks == [(225, 695)] * taps
     assert farm.next_skill == (1 if cooldown else 0)
+
+
+def test_finds_a_card_again_that_moved(play):
+    """Others merged, so the card is at another position than at the start of the battle."""
+    profile = Profile("test", "terry", skills=(Skill("terry"),))
+    tool = FarmTool([np.zeros((1600, 900, 3), np.uint8)] * 9)
+    analyzer = FakeAnalyzer()
+    farm = Farm(tool, profile, analyzer, sleep=lambda seconds: None)
+    terry = analyzer.name_to_id("terry")
+    farm.card_slots = {"terry": [3]}
+    analyzer.ready = {(1, terry)}
+    for _ in range(4):
+        farm.runner.step()
+    assert tool.clicks == []                # it may only be hidden for a moment
+    farm.runner.step()
+    assert tool.clicks == [(225, 695)]
+    assert farm.card_slots == {"terry": [1]}
+
+
+def test_keeps_the_positions_while_a_copy_cannot_be_seen(play):
+    profile = Profile("test", "terry", skills=(Skill("terry", copy=2), Skill("terry", copy=1)))
+    farm = Farm(FarmTool([np.zeros((1600, 900, 3), np.uint8)] * 9), profile, FakeAnalyzer(), sleep=lambda seconds: None)
+    farm.card_slots = {"terry": [0, 5]}
+    farm.analyzer.ready = {(0, farm.analyzer.name_to_id("terry"))}
+    for _ in range(8):
+        farm.runner.step()
+    assert farm.card_slots == {"terry": [0, 5]}
 
 
 # ---- What follows a skill: runes to tap on the board, or to pick in a circle ----

@@ -50,6 +50,7 @@ def show_tos_team(screenshot: str | None) -> None:
     for _ in range(1 if screenshot else 5):
         analyzer.set_screen(load_screen(screenshot))
         looks.append(analyzer.get_member_ids_and_avails())
+    # A card over several positions is listed once for each of them
     for index, seen in enumerate(zip(*looks)):
         card_id, ready = Counter([look for look in seen if look[0] != -1] or [(-1, False)]).most_common(1)[0][0]
         print(f"{index}: " + ("-" if card_id == -1 else f"{card_id} {names.get(str(card_id), '(no name)')}{'' if ready else ', not ready'}"))
