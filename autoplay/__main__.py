@@ -7,6 +7,7 @@
     python -m autoplay cats battle                      F7: deploying cats on / off, F10: Catamin A on / off
     python -m autoplay cats expedition
     python -m autoplay cats team [screenshot.png]       show the cats, their forms and prices
+    python -m autoplay thunder --stage 39 --max-plays 25
     python -m autoplay candy play
     python -m autoplay candy board [screenshot.png]     show the board and the next move
 """
@@ -100,6 +101,19 @@ def run_candy(args: argparse.Namespace) -> None:
     CandyCrush(tool).run()
 
 
+def run_thunder(args: argparse.Namespace) -> None:
+    from autoplay.core.script_tool import ScriptTool
+    from autoplay.games.thunder_fighter.farm import Farm
+    print("F8: pause / resume, F9: exit")
+    try:
+        farm = Farm(ScriptTool(scale_factor=0.5), args.stage, args.max_plays)
+    except ValueError as error:
+        raise SystemExit(str(error))
+    farm.run()
+    if farm.failed:
+        raise SystemExit(farm.runner.stop_reason)
+
+
 def run_gui(args: argparse.Namespace) -> None:
     install = 'python -m pip install -e ".[gui]"'
     try:
@@ -178,6 +192,11 @@ def main(argv: list[str] | None = None) -> None:
     board = modes.add_parser("board", help="show the board and the next move")
     board.add_argument("screenshot", nargs="?", help="an image; leave out to look at the emulator")
     candy.set_defaults(run=run_candy)
+
+    thunder = games.add_parser("thunder", help="Thunder Fighter: Unite")
+    thunder.add_argument("--stage", type=int, default=39, help="number on the map (%(default)s)")
+    thunder.add_argument("--max-plays", type=int, default=25, help="0: until the stamina is used up (%(default)s)")
+    thunder.set_defaults(run=run_thunder)
 
     gui = games.add_parser("gui", help="run Tower of Saviors profiles from a window")
     gui.add_argument("--browser", action="store_true", help="use the browser instead of a window")

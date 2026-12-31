@@ -14,6 +14,7 @@ python -m autoplay tos --team                      # 顯示戰鬥中隊伍的角
 python -m autoplay cats battle                      # 貓戰自動出貓，F7 開關出貓；F10 開關喵力達A（預設開，加 --no-use-catamin 就不用）
 python -m autoplay cats expedition                  # 加碼多多探險隊
 python -m autoplay cats team                        # 顯示目前隊伍的角色、等階、價格
+python -m autoplay thunder --stage 39 --max-plays 25  # 雷霆戰機：重複刷同一關（39、47），--max-plays 0 刷到沒體力
 python -m autoplay candy play                       # Candy Crush 自動過關
 python -m autoplay candy board                      # 顯示目前盤面與下一步
 python -m pytest                                   # 離線測試，不需要模擬器
