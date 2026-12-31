@@ -70,6 +70,9 @@ async function showGame(key) {
   $("title").textContent = game.label;
   $("choice_label").textContent = game.choice_label;
   $("max_plays").min = game.min_plays;
+  $("level_row").hidden = !game.levels;
+  $("level_label").textContent = game.level_label;
+  if (game.levels) [$("level").min, $("level").max] = game.levels;
   $("profile").replaceChildren(...game.choices.map(name => make("option", name)));
   $("stages").replaceChildren(...Object.entries(game.stages).map(([stage, label]) => {
     const item = make("li", label);
@@ -102,6 +105,7 @@ async function showGame(key) {
 function showLimits(values) {
   $("max_plays").value = values.max_plays;
   $("max_potions").value = values.max_potions ?? 0;
+  if (values.level != null) $("level").value = values.level;
   for (const box of $("options").querySelectorAll("input")) box.checked = (values.options || values)[box.name];
 }
 
@@ -173,7 +177,7 @@ function showState() {
   $("stop").hidden = !active;
   $("pause").hidden = !["running", "paused"].includes(state.status);
   $("pause").textContent = state.status === "paused" ? "繼續" : "暫停";
-  $("profile").disabled = $("device").disabled = active;
+  $("profile").disabled = $("level").disabled = $("device").disabled = active;
   $("capture").hidden = active;
 
   const times = history.map(play => play.seconds), known = mine && (state.elapsed || active);
@@ -259,9 +263,16 @@ function limits() {
   return { ...Object.fromEntries(ids.map(id => [id, Number($(id).value)])), options };
 }
 
+// It cannot be changed while the program runs
+function chosenLevel() {
+  if (!game.levels) return {};
+  if (!$("level").reportValidity()) throw new Error(`${game.level_label}要填 ${game.levels[0]} 到 ${game.levels[1]}`);
+  return { level: Number($("level").value) };
+}
+
 const sendLimits = press(async () => { if (state.status !== "idle") await api("limits", limits()); });
 
-$("start").onclick = press(() => api("start", { game: game.key, profile: $("profile").value, device: $("device").value, ...limits() }));
+$("start").onclick = press(() => api("start", { game: game.key, profile: $("profile").value, device: $("device").value, ...chosenLevel(), ...limits() }));
 $("pause").onclick = press(() => api(state.status === "paused" ? "resume" : "pause", {}));
 $("stop").onclick = press(() => api("stop", {}));
 $("capture").onclick = press(() => api("capture", { device: $("device").value }));

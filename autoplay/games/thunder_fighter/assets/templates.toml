@@ -1,32 +1,41 @@
 # Format: see autoplay/core/templates.py
 resolution = [900, 1600]
 
-# ---- Stages: each one needs a node and a title ----
-# The number on the map, which can be scrolled up and down
-[templates.stage_39_node]
-position = [484, 1098]
-search = "column"
+# ---- The map; where the stages are on it, and their titles, is in stages/ ----
+# "Quick sweep": only there, and dark behind a window
+[templates.map]
+position = [20, 1345]
+search = { pad = 6 }
 
-[templates.stage_39_title]
-position = [118, 532]
-search = { pad = 10 }
+# The three stars below a stage; stage_map.py looks for all of them
+[templates.stars]
 
-[templates.stage_47_node]
-position = [314, 1122]
-search = "column"
-
-[templates.stage_47_title]
-position = [118, 532]
-search = { pad = 10 }
-
-# ---- The same for every stage ----
+# ---- The window of a stage ----
 [templates.start]
 position = [380, 990]
 search = { pad = 10 }
 
+# A boss has a higher window
+[templates.start_boss]
+image = "start.png"
+position = [380, 1129]
+search = { pad = 10 }
+
+# The 0 of "0 attempts left today": every second stage has a limit, 4 times for most and fewer for a boss
+[templates.no_attempts]
+position = [726, 628]
+search = { pad = 6 }
+
+[templates.no_attempts_boss]
+image = "no_attempts.png"
+position = [726, 768]
+search = { pad = 6 }
+
+# ---- After the start button ----
+# In the middle, or on the left when the reward can be doubled with an ad
 [templates.continue]
 position = [390, 1366]
-search = { pad = 20 }
+search = { box = [190, 1346, 345, 100] }
 
 # "Your power is lower than the enemy's, fight anyway?"
 [templates.low_power]

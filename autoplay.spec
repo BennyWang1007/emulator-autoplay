@@ -5,7 +5,7 @@ import tomllib
 tos = "autoplay/games/tos"
 thunder = "autoplay/games/thunder_fighter"
 with open(f"{SPECPATH}/{thunder}/assets/templates.toml", "rb") as file:
-    thunder_images = tomllib.load(file)["templates"]
+    thunder_images = {entry.get("image", f"{name}.png") for name, entry in tomllib.load(file)["templates"].items()}
 a = Analysis(
     ["main.py"],
     pathex=[SPECPATH],
@@ -17,7 +17,8 @@ a = Analysis(
         (f"{tos}/card_names.json", tos),
         # Only the images in use: the folder also holds debug screenshots
         (f"{thunder}/assets/templates.toml", f"{thunder}/assets"),
-        *((f"{thunder}/assets/{name}.png", f"{thunder}/assets") for name in thunder_images),
+        *((f"{thunder}/assets/{image}", f"{thunder}/assets") for image in sorted(thunder_images)),
+        (f"{thunder}/assets/stages", f"{thunder}/assets/stages"),
         ("autoplay/gui/static", "autoplay/gui/static"),
     ],
     # Imported only when they are needed, where PyInstaller may miss them

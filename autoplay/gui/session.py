@@ -141,6 +141,7 @@ class Session:
                 "missing": getattr(farm, "missing", []) if status == "idle" else [],
                 "game": game.key if game else "",
                 "profile": settings.name if settings else "",
+                "level": getattr(settings, "level", None),
                 "plays": farm.plays if farm else 0,
                 "potions": getattr(farm, "potions_used", 0),
                 "max_plays": settings.max_plays if settings else 0,
@@ -230,9 +231,10 @@ class Session:
         if self._game is None or not (self.history or self.error):
             return
         times = [play["seconds"] for play in self.history]
+        title = getattr(self._settings, "title", self._settings.name)
         plays, lost = len(times), sum(play["lost"] for play in self.history)
         lines = [
-            f"# {self._settings.name}：{plays} / {self._settings.max_plays or '不限'} 場", "",
+            f"# {title}：{plays} / {self._settings.max_plays or '不限'} 場", "",
             f"- 遊戲：{self._game.label}",
             f"- 開始：{datetime.fromtimestamp(self.started_at):%Y-%m-%d %H:%M:%S}",
             f"- 總時間：{(self.finished_at or time.time()) - self.started_at:.0f} 秒",
@@ -245,7 +247,7 @@ class Session:
             "", f"## 紀錄（最後 {LOG_LINES} 行）", "", "```text",
             *(f"{line['time']} [{line['name']}] {line['level']} {line['message']}" for line in self._log), "```", "",
         ]
-        path = config.run_dir / f"{datetime.fromtimestamp(self.started_at):%Y%m%d_%H%M%S}_{self._settings.name}.md"
+        path = config.run_dir / f"{datetime.fromtimestamp(self.started_at):%Y%m%d_%H%M%S}_{title}.md"
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("\n".join(lines), encoding="utf-8")

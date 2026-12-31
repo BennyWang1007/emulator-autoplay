@@ -1,3 +1,4 @@
+import cv2
 import numpy as np
 import pytest
 
@@ -5,8 +6,9 @@ from autoplay.config import Config
 from autoplay.core.vision import Vision
 from autoplay.games.thunder_fighter import farm as farm_module
 from autoplay.games.thunder_fighter.farm import (
-    AD_BUTTON, DIAMOND_BUTTON, LOW_POWER_CONFIRM, PLANE_BOTTOM, PLANE_DRAGS, REFILL_CLOSE, START_TRIES, STUCK_SECONDS, Farm,
+    AD_BUTTON, DIAMOND_BUTTON, LOW_POWER_CONFIRM, PLANE_BOTTOM, PLANE_DRAGS, REFILL_CLOSE, START_TRIES, STUCK_SECONDS, Farm, available_stages,
 )
+from autoplay.games.thunder_fighter.stage_map import TITLE_PAD, TITLE_X, Titles
 
 
 class FakeTool(Vision):
@@ -35,7 +37,7 @@ class FakeTool(Vision):
 @pytest.fixture
 def screens(load_image):
     return {name: load_image(f"thunder_fighter/{name}.png") for name in
-            ("map", "stage_39", "map_47", "stage_47", "low_power", "battle", "battle_dark", "results", "refill")}
+            ("map", "stage_39", "map_47", "stage_47", "low_power", "battle", "battle_dark", "results", "results_double", "refill", "boss_56", "elite_38")}
 
 
 def make_farm(screens, max_plays=25, seconds=1, stage=39, **options):
@@ -46,7 +48,7 @@ def make_farm(screens, max_plays=25, seconds=1, stage=39, **options):
 
 def test_plays_two_battles(screens):
     s = screens
-    one = [s["map"], s["stage_39"], *[s["battle"]] * (PLANE_DRAGS + 2), s["results"], s["results"]]
+    one = [s["map"], s["map"], s["stage_39"], *[s["battle"]] * (PLANE_DRAGS + 2), s["results"], s["results"]]
     farm = make_farm(one * 2 + [s["map"]], max_plays=2)
     farm.run()
 
@@ -54,9 +56,16 @@ def test_plays_two_battles(screens):
     assert not farm.failed
     assert farm.tool.swipes == [PLANE_BOTTOM] * PLANE_DRAGS * 2
     node, start, leave = farm.tool.clicks[:3]
-    assert node == pytest.approx((535, 1131), abs=3)
+    assert node == pytest.approx((535, 1149), abs=3)
     assert start == pytest.approx((450, 1016), abs=3)
     assert leave == pytest.approx((452, 1396), abs=3)
+
+
+def test_leaves_results_that_can_be_doubled_with_an_ad(screens):
+    farm = make_farm([screens["battle"]] * PLANE_DRAGS + [screens["results_double"]], max_plays=1)
+    farm.run()
+    assert farm.plays == 1 and not farm.failed
+    assert farm.tool.clicks == [pytest.approx((274, 1396), abs=3)]      # not the ad on the right
 
 
 def test_stops_when_the_battle_does_not_start(screens, monkeypatch, tmp_path):
@@ -79,24 +88,77 @@ def test_never_taps_an_unknown_screen(screens, monkeypatch, tmp_path):
 def test_plays_stage_47_until_the_stamina_is_used_up(screens, monkeypatch, tmp_path):
     monkeypatch.setattr(farm_module, "config", Config(screenshot_dir=tmp_path))
     s = screens
-    one = [s["map_47"], s["stage_47"], s["low_power"], *[s["battle"]] * PLANE_DRAGS, s["results"]]
-    farm = make_farm(one * 2 + [s["map_47"], s["stage_47"]] + [s["refill"]] * 9, max_plays=0, stage=47)
+    one = [s["map_47"], s["map_47"], s["stage_47"], s["low_power"], *[s["battle"]] * PLANE_DRAGS, s["results"]]
+    farm = make_farm(one * 2 + [s["map_47"], s["map_47"], s["stage_47"]] + [s["refill"]] * 9, max_plays=0, stage=47)
     farm.run()
     assert farm.plays == 2
     assert farm.runner.stop_reason == "out of stamina" and not farm.failed
-    assert farm.tool.clicks[0] == pytest.approx((365, 1155), abs=3)
+    assert farm.tool.clicks[0] == pytest.approx((367, 1175), abs=3)
     assert farm.tool.clicks[2] == LOW_POWER_CONFIRM
     assert len(farm.tool.clicks) == 4 * 2 + 2       # nothing on the offer
 
 
-@pytest.mark.parametrize("stage, other", [(39, "47"), (47, "39")])
-def test_does_not_mix_up_stages(screens, stage, other):
-    farm = make_farm([screens["map"]], stage=stage)
-    names = {"39": ("map", "stage_39"), "47": ("map_47", "stage_47")}[other]
-    for name in names:
+def test_reads_the_stage_of_a_window(screens):
+    farm = make_farm([screens["map"]])
+    for name, stage in (("stage_39", 39), ("stage_47", 47), ("boss_56", 56), ("map", None), ("results", None)):
         farm.tool.set_screen(screens[name])
-        assert not farm.tool.find_template_from_screen(farm.templates[f"stage_{stage}_node"])
-        assert not farm.tool.find_template_from_screen(farm.templates[f"stage_{stage}_title"])
+        assert farm._read_window() == stage, name
+
+
+def test_titles_of_all_stages_differ():
+    titles = Titles()
+    assert sorted(titles.images) == available_stages() == list(range(1, 57))
+    for stage, image in titles.images.items():
+        screen = cv2.cvtColor(cv2.copyMakeBorder(image, TITLE_PAD, 100, TITLE_X, 100, cv2.BORDER_REPLICATE), cv2.COLOR_GRAY2BGR)
+        scores = titles.scores(screen, TITLE_PAD)
+        assert max(scores, key=scores.get) == stage
+        assert sorted(scores.values())[-2] < scores[stage] - 0.02, stage
+
+
+def test_closes_the_window_of_another_stage(screens):
+    farm = make_farm([screens["stage_47"], screens["boss_56"]], stage=39)
+    farm.run()
+    assert farm.tool.clicks == [(798, 546), (798, 408)]
+
+
+@pytest.mark.parametrize("name, stage", [("boss_56", 56), ("elite_38", 38)])
+def test_does_not_start_without_attempts(screens, name, stage):
+    farm = make_farm([screens[name]] * 3, stage=stage)
+    farm.run()
+    assert farm.runner.stop_reason == "no attempts left" and not farm.failed
+    assert farm.tool.clicks == []
+
+
+def test_knows_where_every_stage_is(screens):
+    """Bosses have no number: 40 is found from its neighbors. 1 and 56 are not on the screen, so it scrolls."""
+    farm = make_farm([screens["map"]] * 2, stage=40)
+    farm.run()
+    (x, y), = farm.tool.clicks
+    assert x == pytest.approx(750, abs=3) and 500 < y < 1330
+    for stage, direction in ((1, -1), (56, 1)):
+        farm = make_farm([screens["map"]] * 2, stage=stage)
+        swipes = []
+        farm.tool.swipe = lambda x1, y1, x2, y2, duration=None: swipes.append(y2 - y1)
+        farm.run()
+        assert farm.tool.clicks == [] and len(swipes) == 1 and swipes[0] * direction > 0
+
+
+def test_waits_until_the_map_stands_still(screens):
+    moved = np.roll(screens["map"], -40, axis=0)
+    moved[1330:1400] = screens["map"][1330:1400]        # the button does not move with the map
+    farm = make_farm([moved, screens["map"], moved], stage=39)
+    farm.run()
+    assert farm.tool.clicks == farm.tool.swipes == []
+
+
+def test_gives_up_when_the_stage_is_not_found(screens, monkeypatch, tmp_path):
+    monkeypatch.setattr(farm_module, "config", Config(screenshot_dir=tmp_path))
+    empty = screens["map"].copy()
+    empty[230:1330] = 0
+    farm = make_farm([empty] * 100)
+    farm.run()
+    assert farm.failed and farm.runner.stop_reason.startswith("The stage was not found")
+    assert farm.tool.clicks == []
 
 
 def test_sees_a_battle_whatever_is_behind_the_pause_button(screens):
@@ -109,8 +171,8 @@ def test_sees_a_battle_whatever_is_behind_the_pause_button(screens):
 
 
 def test_unknown_stage(screens):
-    with pytest.raises(ValueError, match="39"):
-        Farm(FakeTool([screens["map"]]), 1, 1)
+    with pytest.raises(ValueError, match="1 to 56"):
+        Farm(FakeTool([screens["map"]]), 57, 1)
 
 
 def test_a_pause_does_not_count_as_stuck(screens):
@@ -169,6 +231,6 @@ def test_does_not_refill_twice_without_a_battle(screens, monkeypatch, tmp_path):
 
 
 def test_closes_a_window_that_the_user_opened(screens):
-    farm = make_farm([screens["refill"], screens["map_47"], screens["map_47"]], stage=47, use_ads=True, use_diamonds=True)
+    farm = make_farm([screens["refill"], *[screens["map_47"]] * 3], stage=47, use_ads=True, use_diamonds=True)
     farm.run()
     assert farm.tool.clicks[0] == REFILL_CLOSE and DIAMOND_BUTTON not in farm.tool.clicks

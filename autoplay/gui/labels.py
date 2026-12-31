@@ -60,9 +60,11 @@ STOPS = {
 THUNDER_STAGES = {"enter": "進關", "battle": "戰鬥", "result": "結算"}
 
 THUNDER_RULES = {
-    "open stage": ("enter", "點選關卡"),
+    "open stage": ("enter", "在地圖上找關卡"),
     "refill stamina": ("enter", "恢復體力"),
+    "no attempts left": ("enter", "今天的次數用完了"),
     "start battle": ("enter", "出擊"),
+    "close other stage": ("enter", "關掉別的關卡"),
     "accept low power": ("enter", "戰力不足，仍要出擊"),
     "battle": ("battle", "戰鬥中"),
     "leave results": ("result", "離開結算"),
@@ -70,6 +72,9 @@ THUNDER_RULES = {
 
 THUNDER_STOPS = {
     "out of stamina": "體力用完了。",
+    "no attempts left": "這一關今天的次數用完了（只有奇數關不限次數）。",
+    "The stage was not found": "在地圖上找不到這一關，可能還沒解鎖。",
+    "Another stage opens": "一直打開別的關卡。",
     "The battle does not start": "無法進關，可能體力和今天的恢復次數都用完了。",
     "The battle does not end": "戰鬥超時。",
     "The refill did not work": "恢復體力失敗。",

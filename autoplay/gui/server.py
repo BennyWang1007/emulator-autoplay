@@ -33,7 +33,7 @@ def describe(game: Game) -> dict:
         "stages": game.stages, "stops": game.stops, "hint": game.hint,
         "options": game.options, "options_label": game.options_label,
         "rules": {name: {"stage": stage, "label": label} for name, (stage, label) in game.rules.items()},
-        "min_plays": game.min_plays, "has_potions": game.has_potions,
+        "levels": game.levels, "level_label": game.level_label, "min_plays": game.min_plays, "has_potions": game.has_potions,
     }
 
 
@@ -54,6 +54,17 @@ def changes(game: Game) -> dict[str, Any]:
             or any(type(value) is not bool for value in options.values()):
         abort(Response("選項不正確", 400))
     return {"max_plays": limit("max_plays", game.min_plays), "max_potions": limit("max_potions", 0), **options}
+
+
+def level(game: Game) -> dict[str, int]:
+    """The number that the user entered, for a game that has one."""
+    value = (request.get_json(silent=True) or {}).get("level")
+    if game.levels is None or value is None:
+        return {}
+    first, last = game.levels
+    if type(value) is not int or not first <= value <= last:
+        abort(Response(f"{game.level_label}要是 {first} 到 {last} 的整數", 400))
+    return {"level": value}
 
 
 def create_app(session: Session) -> Flask:
@@ -119,7 +130,7 @@ def create_app(session: Session) -> Flask:
     def start() -> Response:
         body = request.get_json(silent=True) or {}
         game, chosen = find_settings(body.get("game"), body.get("profile"))
-        session.start(serial(), game, with_changes(chosen, changes(game)))
+        session.start(serial(), game, with_changes(chosen, {**changes(game), **level(game)}))
         return jsonify(ok=True)
 
     @app.post("/api/limits")

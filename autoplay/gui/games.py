@@ -3,7 +3,6 @@
 To add a game, write a class like these and put it in GAMES. If its farm has them, the page also shows
 needs_user, missing, lost, potions_used and next_skill; only plays, runner and tool are required.
 """
-import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
 from typing import Any, ClassVar
@@ -27,6 +26,8 @@ class Game:
     hint: ClassVar[str] = ""                # what to do before starting
     options: ClassVar[dict[str, str]] = {}  # settings that are on or off, and their labels
     options_label: ClassVar[str] = ""
+    levels: ClassVar[tuple[int, int] | None] = None     # first and last, when the user also enters a number
+    level_label: ClassVar[str] = ""
     min_plays: ClassVar[int] = 1            # 0 when it can go on without a limit
     has_potions: ClassVar[bool] = False
 
@@ -76,19 +77,27 @@ class TowerOfSaviors(Game):
         farm.profile = settings
 
 
+DEFAULT_LEVEL = 55      # the last one that can be played without a limit; even ones only a few times a day
+
+
 @dataclass(frozen=True)
 class StageRun:
     name: str
-    stage: int
+    level: int
     max_plays: int = 0
     use_ads: bool = False
     use_diamonds: bool = False
+
+    @property
+    def title(self) -> str:
+        """For the report of a run."""
+        return f"{self.name} 第 {self.level} 關"
 
 
 class ThunderFighter(Game):
     key = "thunder"
     label = "雷霆戰機"
-    choice_label = "關卡"
+    choice_label = "模式"
     stages = labels.THUNDER_STAGES
     rules = labels.THUNDER_RULES
     stops = labels.THUNDER_STOPS
@@ -96,17 +105,17 @@ class ThunderFighter(Game):
     options = labels.THUNDER_OPTIONS
     options_label = "恢復體力"
     min_plays = 0
+    levels = (min(thunder.available_stages()), max(thunder.available_stages()))
+    level_label = "第幾關"
 
     def choices(self) -> list[str]:
-        return [f"第 {stage} 關" for stage in thunder.available_stages()]
+        return ["闖關模式"]
 
     def load(self, choice: str) -> StageRun:
-        match = re.search(r"\d+", choice)
-        assert match
-        return StageRun(choice, int(match[0]))
+        return StageRun(choice, DEFAULT_LEVEL)
 
     def create_farm(self, tool: Any, settings: StageRun, sleep: Sleep) -> thunder.Farm:
-        return thunder.Farm(tool, settings.stage, settings.max_plays, sleep=sleep,
+        return thunder.Farm(tool, settings.level, settings.max_plays, sleep=sleep,
                             use_ads=settings.use_ads, use_diamonds=settings.use_diamonds)
 
     def update(self, farm: thunder.Farm, settings: StageRun) -> None:

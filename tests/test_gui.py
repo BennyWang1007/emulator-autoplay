@@ -204,7 +204,8 @@ def test_describes_every_profile(client, name):
 @pytest.mark.parametrize("changes, status", [
     ({"game": "chess"}, 404), ({"game": []}, 404), ({"game": "thunder"}, 404), ({"profile": "../secret"}, 404), ({"profile": None}, 404), ({"device": ""}, 400),
     ({"options": {"use_ads": True}}, 400), ({"options": []}, 400),
-    ({"game": "thunder", "profile": "第 47 關", "options": {"use_diamonds": 1}}, 400),
+    ({"game": "thunder", "profile": "闖關模式", "options": {"use_diamonds": 1}}, 400),
+    *(({"game": "thunder", "profile": "闖關模式", "level": level}, 400) for level in (0, 57, "47", 4.5, True)),
     ({"max_plays": 0}, 400), ({"max_plays": "5"}, 400), ({"max_potions": -1}, 400),
 ])
 def test_refuses_wrong_settings(client, session, changes, status):
@@ -223,18 +224,18 @@ def test_lists_the_games(client, monkeypatch):
     tos, thunder = client.get("/api/setup").json["games"]
     assert (tos["label"], tos["has_potions"], tos["min_plays"]) == ("神魔之塔", True, 1)
     assert (thunder["label"], thunder["has_potions"], thunder["min_plays"]) == ("雷霆戰機", False, 0)
-    assert "第 47 關" in thunder["choices"]
-    assert client.get("/api/games/thunder/第 47 關").json == {
-        "name": "第 47 關", "stage": 47, "max_plays": 0, "use_ads": False, "use_diamonds": False}
+    assert (tos["levels"], thunder["levels"], thunder["choices"]) == (None, [1, 56], ["闖關模式"])
+    assert client.get("/api/games/thunder/闖關模式").json == {
+        "name": "闖關模式", "level": 55, "max_plays": 0, "use_ads": False, "use_diamonds": False}
 
 
 def test_runs_thunder_fighter_and_then_tos(client, session, tool, load_image):
     tool.swipe = lambda *_, **__: None
     tool.screens = [load_image("thunder_fighter/stage_47.png")]
-    assert start(client, game="thunder", profile="第 47 關", max_plays=0).status_code == 200
+    assert start(client, game="thunder", profile="闖關模式", level=47, max_plays=0).status_code == 200
     wait(lambda: session.state()["rule"] == "start battle")
     state = session.state()
-    assert (state["game"], state["profile"], state["stage"], state["max_plays"]) == ("thunder", "第 47 關", "enter", 0)
+    assert (state["game"], state["profile"], state["level"], state["stage"], state["max_plays"]) == ("thunder", "闖關模式", 47, "enter", 0)
     assert tool.ignore_dimmed
     tool.screens = [load_image("thunder_fighter/battle.png")]
     wait(lambda: session.state()["rule"] == "battle")
@@ -246,6 +247,7 @@ def test_runs_thunder_fighter_and_then_tos(client, session, tool, load_image):
     state = session.state()
     assert (state["plays"], state["max_plays"], state["error"]) == (1, 1, "")
     report = Path(state["report"]).read_text(encoding="utf-8")
+    assert report.startswith("# 闖關模式 第 47 關：1 / 1 場")
     assert "- 遊戲：雷霆戰機" in report and "藥水" not in report
 
     tool.screens = [load_image(PREPARE)]
@@ -266,7 +268,7 @@ def test_a_screen_between_battle_and_results_is_not_stuck(client, session, tool,
     tool.swipe = lambda *_, **__: None
     battle = load_image("thunder_fighter/battle.png")
     tool.screens = [battle]
-    start(client, game="thunder", profile="第 47 關", max_plays=1)
+    start(client, game="thunder", profile="闖關模式", level=47, max_plays=1)
     time.sleep(1.3)
     tool.screens = [battle // 3]        # "victory" darkens the battle
     time.sleep(0.3)
