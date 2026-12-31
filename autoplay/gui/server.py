@@ -1,11 +1,10 @@
-"""The page to run Tower of Saviors profiles from a browser: python -m autoplay gui
+"""The page to run the games from a browser: python -m autoplay gui
 
 Only this computer can reach it. Pages of other sites cannot press its buttons: these need a header that a
 browser does not let another site send, and the address must be the one of this computer.
 """
 import threading
 import webbrowser
-from dataclasses import asdict, replace
 from typing import Any
 
 from flask import Flask, Response, abort, jsonify, request
@@ -13,9 +12,7 @@ from flask import Flask, Response, abort, jsonify, request
 from autoplay.config import config
 from autoplay.core.device import list_adb_devices
 from autoplay.core.templates import read_image
-from autoplay.games.tos.analyzer import CardScreenAnalyzer
-from autoplay.games.tos.profile import Profile, available_profiles, load_profile
-from autoplay.gui.labels import RULES, STAGES
+from autoplay.gui.games import GAMES, Game, with_limits
 from autoplay.gui.session import Session, encode
 
 HOSTS = ("127.0.0.1", "localhost")
@@ -30,13 +27,13 @@ def create_tool(serial: str) -> Any:
     raise RuntimeError(f"找不到裝置 {serial}")
 
 
-def describe(profile: Profile) -> dict:
-    data = asdict(profile)
-    names = {profile.leader, profile.coleader, *(skill.card for skill in profile.skills)}
-    if profile.unlock:
-        names.add(profile.unlock.card)
-    data["cards"] = {name: CardScreenAnalyzer.NAME_TO_ID[name] for name in names if name}
-    return data
+def describe(game: Game) -> dict:
+    return {
+        "key": game.key, "label": game.label, "choice_label": game.choice_label, "choices": game.choices(),
+        "stages": game.stages, "stops": game.stops, "notes": game.notes,
+        "rules": {name: {"stage": stage, "label": label} for name, (stage, label) in game.rules.items()},
+        "min_plays": game.min_plays, "has_potions": game.has_potions,
+    }
 
 
 def limit(name: str, minimum: int) -> int | None:
@@ -64,10 +61,11 @@ def create_app(session: Session) -> Flask:
     def show_error(error: RuntimeError) -> tuple[str, int]:
         return str(error), 409
 
-    def find_profile(name: Any) -> Profile:
-        if name not in available_profiles():
+    def find_settings(key: Any, choice: Any) -> tuple[Game, Any]:
+        game = GAMES.get(key) if isinstance(key, str) else None
+        if game is None or choice not in game.choices():
             abort(404)
-        return load_profile(name)
+        return game, game.load(choice)
 
     def serial() -> str:
         value = (request.get_json(silent=True) or {}).get("device")
@@ -81,14 +79,14 @@ def create_app(session: Session) -> Flask:
     def setup() -> Response:
         try:
             devices = [device.serial for device in list_adb_devices()]
-        except Exception:       # adb is missing or does not answer; the page can still show the profiles
+        except Exception:       # adb is missing or does not answer; the page can still show the games
             devices = []
-        rules = {name: {"stage": stage, "label": label} for name, (stage, label) in RULES.items()}
-        return jsonify(devices=devices, profiles=available_profiles(), stages=STAGES, rules=rules)
+        return jsonify(devices=devices, games=[describe(game) for game in GAMES.values()])
 
-    @app.get("/api/profiles/<name>")
-    def profile(name: str) -> Response:
-        return jsonify(describe(find_profile(name)))
+    @app.get("/api/games/<key>/<choice>")
+    def settings(key: str, choice: str) -> Response:
+        game, found = find_settings(key, choice)
+        return jsonify(game.describe(found))
 
     @app.get("/api/cards/<int:card_id>.png")
     def card(card_id: int) -> Response:
@@ -109,15 +107,15 @@ def create_app(session: Session) -> Flask:
 
     @app.post("/api/start")
     def start() -> Response:
-        chosen = find_profile((request.get_json(silent=True) or {}).get("profile"))
-        plays, potions = limit("max_plays", 1), limit("max_potions", 0)
-        session.start(serial(), replace(chosen, max_plays=chosen.max_plays if plays is None else plays,
-                                        max_potions=chosen.max_potions if potions is None else potions))
+        body = request.get_json(silent=True) or {}
+        game, chosen = find_settings(body.get("game"), body.get("profile"))
+        chosen = with_limits(chosen, limit("max_plays", game.min_plays), limit("max_potions", 0))
+        session.start(serial(), game, chosen)
         return jsonify(ok=True)
 
     @app.post("/api/limits")
     def limits() -> Response:
-        session.set_limits(limit("max_plays", 1), limit("max_potions", 0))
+        session.set_limits(limit("max_plays", session.game.min_plays if session.game else 1), limit("max_potions", 0))
         return jsonify(ok=True)
 
     @app.post("/api/<any(pause,resume,stop):button>")

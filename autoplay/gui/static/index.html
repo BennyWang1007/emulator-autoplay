@@ -9,18 +9,28 @@
 </head>
 <body>
 <header>
-  <h1>神魔之塔</h1>
+  <button id="menu" class="menu" aria-label="選擇遊戲" aria-haspopup="dialog"><span></span><span></span><span></span></button>
+  <h1 id="title">autoplay</h1>
   <span id="status" class="status">連線中</span>
   <label class="device">裝置 <select id="device"></select></label>
   <button id="notify" class="quiet">開啟通知</button>
 </header>
 
+<dialog id="drawer" aria-label="選擇遊戲">
+  <div class="row">
+    <h2>選擇遊戲</h2>
+    <button id="close" class="quiet">關閉</button>
+  </div>
+  <nav id="games"></nav>
+  <p id="locked" class="hint" hidden>執行中不能換遊戲，請先停止。</p>
+</dialog>
+
 <div id="alert" class="alert" role="alert" hidden></div>
 
 <section class="controls">
-  <label class="grow">設定檔 <select id="profile"></select></label>
+  <label class="grow"><span id="choice_label">設定檔</span> <select id="profile"></select></label>
   <label>場數上限 <input id="max_plays" type="number" min="1" max="9999"></label>
-  <label>藥水上限 <input id="max_potions" type="number" min="0" max="9999"></label>
+  <label class="potions">藥水上限 <input id="max_potions" type="number" min="0" max="9999"></label>
   <button id="start" class="primary">開始</button>
   <button id="pause" hidden>暫停</button>
   <button id="stop" class="danger" hidden>停止</button>
@@ -28,7 +38,7 @@
 
 <section class="numbers">
   <div><span>場次</span><strong id="plays">–</strong></div>
-  <div><span>藥水</span><strong id="potions">–</strong></div>
+  <div class="potions"><span>藥水</span><strong id="potions">–</strong></div>
   <div><span>平均每場</span><strong id="average">–</strong></div>
   <div><span>預計剩餘</span><strong id="remaining">–</strong></div>
 </section>
@@ -50,10 +60,16 @@
       <h2>目前進度</h2>
       <ol id="stages"></ol>
       <p class="hint">最後符合的規則：<b id="rule">–</b></p>
-      <h3>技能順序（用完從頭循環）</h3>
-      <ol id="skills"></ol>
+      <div class="tos">
+        <h3>技能順序（用完從頭循環）</h3>
+        <ol id="skills"></ol>
+      </div>
     </section>
-    <section class="panel">
+    <section id="notes_panel" class="panel" hidden>
+      <h2>開始之前</h2>
+      <ul id="notes"></ul>
+    </section>
+    <section class="panel tos">
       <h2>隊伍要求</h2>
       <div id="team"></div>
     </section>

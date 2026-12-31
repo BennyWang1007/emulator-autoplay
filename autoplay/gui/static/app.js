@@ -5,10 +5,8 @@ const FILTERS = { water: "水", fire: "火", earth: "木", light: "光", dark: "
   beast: "獸", dragon: "龍", elf: "妖", machine: "機械", heart: "心" };
 const REASONS = { "The bag is full": "背包滿了，請先整理", "The team died": "隊伍戰死，請自行決定是否復活",
   "No skill ready": "沒有可用的技能，請接手操作" };
-// Reaching the number of plays is how a run should end, so that needs no message
-const STOPS = { "wrong team": "隊伍不符，已停止，沒有進關。請在遊戲裡換好隊伍，再按「開始」。",
-  "reached max potions": "藥水用到上限，已停止。", "co-leader not found": "找不到指定的戰友，已停止。" };
-let setup = { rules: {}, stages: {} }, profile = null, state = { status: "idle" };
+// setup.games: what can run; game: the one on the page; profile: what is chosen in it
+let setup = { games: [] }, game = null, profile = null, state = { status: "idle" };
 let logId = 0, frame = -1, shownAlert = "", noted = "";
 
 function make(tag, text, className) {
@@ -65,8 +63,45 @@ function describeSkill(skill) {
   return parts.join("，") || "直接發動";
 }
 
+const findGame = key => setup.games.find(other => other.key === key);
+
+async function showGame(key) {
+  game = findGame(key);
+  $("title").textContent = game.label;
+  $("choice_label").textContent = game.choice_label;
+  $("max_plays").min = game.min_plays;
+  $("profile").replaceChildren(...game.choices.map(name => make("option", name)));
+  $("stages").replaceChildren(...Object.entries(game.stages).map(([stage, label]) => {
+    const item = make("li", label);
+    item.dataset.stage = stage;
+    return item;
+  }));
+  $("notes").replaceChildren(...game.notes.map(note => make("li", note)));
+  $("notes_panel").hidden = !game.notes.length;
+  document.querySelectorAll(".potions").forEach(element => { element.hidden = !game.has_potions; });
+  document.querySelectorAll(".tos").forEach(element => { element.hidden = game.key !== "tos"; });
+  [...$("games").children].forEach(button => {
+    if (button.dataset.game === key) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
+  if (state.game === key && state.profile) $("profile").value = state.profile;
+  await showProfile();
+  if (state.status !== "idle") showLimits(state);
+  showState();
+}
+
+function showLimits(values) {
+  $("max_plays").value = values.max_plays;
+  $("max_potions").value = values.max_potions ?? 0;
+}
+
 async function showProfile() {
-  profile = await api("profiles/" + encodeURIComponent($("profile").value));
+  profile = await api(`games/${game.key}/${encodeURIComponent($("profile").value)}`);
+  if (state.status === "idle") showLimits(profile);
+  if (game.key === "tos") showTeam();
+}
+
+function showTeam() {
   $("skills").replaceChildren(...profile.skills.map((skill, index) => {
     const item = make("li");
     item.append(make("span", index + 1));
@@ -89,10 +124,6 @@ async function showProfile() {
     const row = make("div");
     row.append(make("span", "戰友篩選"), profile.coleader_filter.map(name => FILTERS[name]).join("、"));
     $("team").append(row);
-  }
-  if (state.status === "idle") {
-    $("max_plays").value = profile.max_plays;
-    $("max_potions").value = profile.max_potions;
   }
 }
 
@@ -121,7 +152,11 @@ function describeMissing(text) {
 }
 
 function showState() {
-  const active = state.status !== "idle", rule = setup.rules[state.rule];
+  // What the last run of another game did stays off the page of this one
+  const active = state.status !== "idle", mine = game && state.game === game.key;
+  const rule = mine && game.rules[state.rule], history = mine ? state.history : [];
+  [...$("games").children].forEach(button => { button.disabled = active; });
+  $("locked").hidden = !active;
   $("status").textContent = STATUS[state.status];
   $("status").className = "status " + state.status;
   $("start").hidden = active;
@@ -131,24 +166,27 @@ function showState() {
   $("profile").disabled = $("device").disabled = active;
   $("capture").hidden = active;
 
-  const times = state.history.map(play => play.seconds), known = state.elapsed || active;
+  const times = history.map(play => play.seconds), known = mine && (state.elapsed || active);
   const average = times.length ? times.reduce((a, b) => a + b) / times.length : 0;
-  $("plays").textContent = known ? `${state.plays} / ${state.max_plays}` : "–";
+  $("plays").textContent = known ? state.plays + (state.max_plays ? ` / ${state.max_plays}` : "") : "–";
   $("potions").textContent = known ? `${state.potions} / ${state.max_potions}` : "–";
   $("average").textContent = average ? clock(average) : "–";
-  $("remaining").textContent = average && active ? clock(average * Math.max(0, state.max_plays - state.plays)) : "–";
+  $("remaining").textContent = !active || !mine ? "–" : !state.max_plays ? "到沒體力" :
+    average ? clock(average * Math.max(0, state.max_plays - state.plays)) : "–";
 
   [...$("stages").children].forEach(item => item.classList.toggle("now", active && item.dataset.stage === state.stage));
-  $("rule").textContent = rule ? rule.label : state.rule || "–";
-  if (profile && profile.skills.length)
+  $("rule").textContent = rule ? rule.label : mine && state.rule || "–";
+  if (mine && profile && profile.skills && profile.skills.length)
     [...$("skills").children].forEach((item, index) => item.classList.toggle("now", active && state.profile === profile.name && index === state.skill));
-  $("history").replaceChildren(...(state.history.length ? state.history.map(play =>
+  $("history").replaceChildren(...(history.length ? history.map(play =>
     make("li", `${play.play}. ${clock(play.seconds)}${play.lost ? " 失敗" : ""}`, play.lost ? "lost" : "")) : [make("li", "還沒有完成的場次")]));
 
-  $("report").textContent = state.report ? "已存到 " + state.report : "每打完一場會自動存檔";
+  $("report").textContent = mine && state.report ? "已存到 " + state.report : "每打完一場會自動存檔";
 
   const reason = state.needs_user && `需要你處理：${REASONS[state.needs_user] || state.needs_user}。處理完按「繼續」。`;
-  const message = reason || state.error || STOPS[state.stop_reason] || "";
+  const stops = Object.entries((findGame(state.game) || { stops: {} }).stops);
+  const stop = stops.find(([start]) => (state.stop_reason || "").startsWith(start));
+  const message = reason || state.error || (stop ? stop[1] : "");
   // Once is enough: the page asks twice a second, and a message of a button must stay readable
   if (message && message !== noted) {
     showAlert(message, (state.missing || []).map(describeMissing));   // an older program does not send it
@@ -158,10 +196,10 @@ function showState() {
   if (message && message !== noted && window.Notification && Notification.permission === "granted")
     new Notification("autoplay", { body: message });
   noted = message;
-  document.title = (message ? "需要處理 · " : active ? `${state.plays}/${state.max_plays} · ` : "") + "autoplay";
+  document.title = (message ? "需要處理 · " : active ? `${state.plays}${state.max_plays ? "/" + state.max_plays : ""} · ` : "") + "autoplay";
 }
 
-function addLog(lines) {
+function addLog(lines, rules) {
   const log = $("log"), atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
   for (const line of lines) {
     const row = make("div", undefined, line.level), last = log.lastElementChild, key = line.name + line.level + line.message;
@@ -172,7 +210,7 @@ function addLog(lines) {
     }
     row.dataset.key = key;
     row.dataset.count = 1;
-    const rule = line.name === "runner" && setup.rules[line.message];
+    const rule = line.name === "runner" && rules[line.message];
     row.append(make("time", line.time), ` [${line.name}] ${rule ? rule.label : line.message}`, make("span", ""));
     log.append(row);
   }
@@ -184,7 +222,7 @@ async function refresh() {
   const next = await api("state?log=" + logId);
   if (next.log_id < logId) logId = 0;       // the program was started again
   else {
-    addLog(next.log.filter(line => line.id > logId));
+    addLog(next.log.filter(line => line.id > logId), (findGame(next.game) || { rules: {} }).rules);
     logId = next.log_id;
   }
   state = next;
@@ -204,12 +242,13 @@ async function poll() {
 }
 
 function limits() {
-  for (const id of ["max_plays", "max_potions"])
-    if (!$(id).reportValidity() || $(id).value === "") throw new Error("請填入場數與藥水上限");
-  return { max_plays: Number($("max_plays").value), max_potions: Number($("max_potions").value) };
+  const ids = game.has_potions ? ["max_plays", "max_potions"] : ["max_plays"];
+  for (const id of ids)
+    if (!$(id).reportValidity() || $(id).value === "") throw new Error("請填入" + (game.has_potions ? "場數與藥水上限" : "場數上限"));
+  return Object.fromEntries(ids.map(id => [id, Number($(id).value)]));
 }
 
-$("start").onclick = press(() => api("start", { profile: $("profile").value, device: $("device").value, ...limits() }));
+$("start").onclick = press(() => api("start", { game: game.key, profile: $("profile").value, device: $("device").value, ...limits() }));
 $("pause").onclick = press(() => api(state.status === "paused" ? "resume" : "pause", {}));
 $("stop").onclick = press(() => api("stop", {}));
 $("capture").onclick = press(() => api("capture", { device: $("device").value }));
@@ -217,6 +256,11 @@ $("save").onclick = press(async () => { $("saved").textContent = "已存到 " + 
 $("max_plays").onchange = $("max_potions").onchange = press(async () => { if (state.status !== "idle") await api("limits", limits()); });
 $("profile").onchange = press(showProfile);
 $("boxes").onchange = drawBoxes;
+$("menu").onclick = () => $("drawer").showModal();      // Esc closes it
+$("close").onclick = () => $("drawer").close();
+$("drawer").onclick = event => {        // outside of it
+  if (event.target === $("drawer") && event.clientX > $("drawer").getBoundingClientRect().right) $("drawer").close();
+};
 $("frame").onload = () => { $("frame").hidden = false; drawBoxes(); };
 $("notify").hidden = !window.Notification || Notification.permission !== "default";
 $("notify").onclick = async () => { await Notification.requestPermission(); $("notify").hidden = true; };
@@ -226,18 +270,14 @@ $("notify").onclick = async () => { await Notification.requestPermission(); $("n
     setup = await api("setup");
     state = await api("state");
     $("device").replaceChildren(...(setup.devices.length ? setup.devices.map(name => make("option", name)) : [new Option("沒有裝置", "")]));
-    $("profile").replaceChildren(...setup.profiles.map(name => make("option", name)));
-    $("stages").replaceChildren(...Object.entries(setup.stages).map(([stage, label]) => {
-      const item = make("li", label);
-      item.dataset.stage = stage;
-      return item;
+    $("games").replaceChildren(...setup.games.map(({ key, label }) => {
+      const button = make("button", label);
+      button.dataset.game = key;
+      button.onclick = press(async () => { $("drawer").close(); await showGame(key); });
+      return button;
     }));
-    if (state.profile) {
-      $("profile").value = state.profile;
-      $("max_plays").value = state.max_plays;
-      $("max_potions").value = state.max_potions;
-    }
-    await showProfile();
+    await showGame(state.game || setup.games[0].key);
+    if (state.game) showLimits(state);
   } catch (error) { showAlert("無法載入：" + error.message); }
   poll();
 })();

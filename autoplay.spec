@@ -1,6 +1,11 @@
 # Builds autoplay.exe in the project folder, next to the card images, which it needs:
 #     python -m PyInstaller autoplay.spec --distpath . --workpath output/exe/build
+import tomllib
+
 tos = "autoplay/games/tos"
+thunder = "autoplay/games/thunder_fighter"
+with open(f"{SPECPATH}/{thunder}/assets/templates.toml", "rb") as file:
+    thunder_images = tomllib.load(file)["templates"]
 a = Analysis(
     ["main.py"],
     pathex=[SPECPATH],
@@ -10,6 +15,9 @@ a = Analysis(
         (f"{tos}/assets/*.toml", f"{tos}/assets"),
         (f"{tos}/profiles", f"{tos}/profiles"),
         (f"{tos}/card_names.json", tos),
+        # Only the images in use: the folder also holds debug screenshots
+        (f"{thunder}/assets/templates.toml", f"{thunder}/assets"),
+        *((f"{thunder}/assets/{name}.png", f"{thunder}/assets") for name in thunder_images),
         ("autoplay/gui/static", "autoplay/gui/static"),
     ],
     # Imported only when they are needed, where PyInstaller may miss them

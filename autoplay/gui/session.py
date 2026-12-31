@@ -1,9 +1,9 @@
-"""Runs a Tower of Saviors profile in the background, and tells the page how it goes."""
+"""Runs the farm of a game in the background, and tells the page how it goes."""
 import threading
 import time
 from collections import deque
 from collections.abc import Callable
-from dataclasses import asdict, replace
+from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -16,9 +16,7 @@ from autoplay.config import config
 from autoplay.core.logger import Logger
 from autoplay.core.runner import Rule
 from autoplay.core.vision import Match
-from autoplay.games.tos.farm import Farm
-from autoplay.games.tos.profile import Profile
-from autoplay.gui.labels import RULES
+from autoplay.gui.games import Game, Sleep, with_limits
 
 LOG_LINES = 500
 PAUSE_STEP = 0.1
@@ -28,18 +26,23 @@ class Stopped(Exception):
     """Raised inside the running script, wherever it waits, so that it ends without another tap."""
 
 
+def create_farm(game: Game, tool: Any, settings: Any, sleep: Sleep) -> Any:
+    return game.create_farm(tool, settings, sleep)
+
+
 class Session:
     """One script at a time. The page asks for state(); everything else is a button."""
 
-    def __init__(self, create_tool: Callable[[str], Any], create_farm: Callable[..., Farm] = Farm) -> None:
+    def __init__(self, create_tool: Callable[[str], Any], create_farm: Callable[[Game, Any, Any, Sleep], Any] = create_farm) -> None:
         self._create_tool = create_tool
         self._create_farm = create_farm
         self._tools: dict[str, Any] = {}
         self._lock = threading.RLock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
-        self._farm: Farm | None = None
-        self._profile: Profile | None = None
+        self._game: Game | None = None
+        self._farm: Any = None
+        self._settings: Any = None
         self.status = "idle"        # idle, starting, running, paused, stopping
         self.error = ""
         self.rule = ""
@@ -57,7 +60,7 @@ class Session:
         Logger.listeners.append(self._add_log)
 
     # ---- Buttons ----
-    def start(self, serial: str, profile: Profile) -> None:
+    def start(self, serial: str, game: Game, settings: Any) -> None:
         with self._lock:
             if self.busy:
                 raise RuntimeError("已經在執行")
@@ -66,8 +69,8 @@ class Session:
             self.history, self._plays_seen, self.report = [], 0, ""
             self.started_at = self._play_started = time.time()
             self.finished_at = 0.0
-            self._farm, self._profile = None, profile
-            self._thread = threading.Thread(target=self._run, args=(serial, profile), daemon=True)
+            self._game, self._farm, self._settings = game, None, settings
+            self._thread = threading.Thread(target=self._run, args=(serial, game, settings), daemon=True)
             self._thread.start()
 
     def pause(self) -> None:
@@ -88,12 +91,11 @@ class Session:
     def set_limits(self, max_plays: int | None, max_potions: int | None) -> None:
         """Counts from the next time the script looks at them."""
         with self._lock:
-            if self._profile and max_plays is not None:
-                self._profile = replace(self._profile, max_plays=max_plays)
-            if self._profile and max_potions is not None:
-                self._profile = replace(self._profile, max_potions=max_potions)
-            if self._farm and self._profile:
-                self._farm.profile = self._profile
+            if self._game is None:
+                return
+            self._settings = with_limits(self._settings, max_plays, max_potions)
+            if self._farm:
+                self._game.set_limits(self._farm, self._settings)
 
     def capture(self, serial: str) -> None:
         """Look at the emulator while nothing runs."""
@@ -118,28 +120,34 @@ class Session:
 
     # ---- For the page ----
     @property
+    def game(self) -> Game | None:
+        """The one that runs, or ran last."""
+        return self._game
+
+    @property
     def busy(self) -> bool:
         return self.status != "idle"
 
     def state(self, log_after: int = 0) -> dict:
         with self._lock:
-            farm, profile = self._farm, self._profile
+            game, farm, settings = self._game, self._farm, self._settings
             status = "paused" if self.status == "running" and farm and farm.tool.paused else self.status
             return {
                 "status": status,
                 "error": self.error,
-                "needs_user": farm.needs_user if farm and status == "paused" else "",
+                "needs_user": getattr(farm, "needs_user", "") if status == "paused" else "",
                 # Why it ended by itself, and what the team lacked if that was the reason
                 "stop_reason": farm.runner.stop_reason if farm and status == "idle" else "",
-                "missing": farm.missing if farm and status == "idle" else [],
-                "profile": profile.name if profile else "",
+                "missing": getattr(farm, "missing", []) if status == "idle" else [],
+                "game": game.key if game else "",
+                "profile": settings.name if settings else "",
                 "plays": farm.plays if farm else 0,
-                "potions": farm.potions_used if farm else 0,
-                "max_plays": profile.max_plays if profile else 0,
-                "max_potions": profile.max_potions if profile else 0,
+                "potions": getattr(farm, "potions_used", 0),
+                "max_plays": settings.max_plays if settings else 0,
+                "max_potions": getattr(settings, "max_potions", 0),
                 "rule": self.rule,
-                "stage": RULES[self.rule][0] if self.rule in RULES else "",
-                "skill": farm.next_skill if farm else 0,
+                "stage": game.rules[self.rule][0] if game and self.rule in game.rules else "",
+                "skill": getattr(farm, "next_skill", 0),
                 "elapsed": round((self.finished_at or time.time()) - self.started_at) if self.started_at else 0,
                 "history": self.history[-50:],
                 "report": self.report,
@@ -161,16 +169,22 @@ class Session:
             self._tools[serial] = self._create_tool(serial)
         return self._tools[serial]
 
-    def _run(self, serial: str, profile: Profile) -> None:
+    def _run(self, serial: str, game: Game, settings: Any) -> None:
         try:
             tool = self._tool(serial)
             tool.paused = tool.quit = False
-            farm = self._create_farm(tool, profile, sleep=self._sleep)
-            farm.runner.on_step = self._on_step
+            tool.ignore_dimmed, tool.hold_ms = False, 0     # another game may have changed them
+            farm = self._create_farm(game, tool, settings, self._sleep)
+            watch = farm.runner.on_step     # the farm may follow its own steps
+
+            def on_step(rule: Rule | None) -> None:
+                self._on_step(rule)
+                if watch:
+                    watch(rule)
+            farm.runner.on_step = on_step
             with self._lock:
                 self._farm = farm
-                assert self._profile is not None
-                farm.profile = self._profile        # the limits may have changed while it was starting
+                game.set_limits(farm, self._settings)       # the limits may have changed while it was starting
                 if self.status == "starting":
                     self.status = "running"
             self._sleep(0)
@@ -194,9 +208,9 @@ class Session:
     def _on_step(self, rule: Rule | None) -> None:
         if self._stop.is_set():
             raise Stopped
-        assert self._farm is not None
         with self._lock:
-            self._farm.needs_user = ""      # it goes on; the action that follows may ask again
+            if hasattr(self._farm, "needs_user"):
+                self._farm.needs_user = ""      # it goes on; the action that follows may ask again
             if rule:
                 self.rule = rule.name
             self._count_plays()
@@ -206,29 +220,31 @@ class Session:
         if self._farm and self._farm.plays > self._plays_seen:
             now = time.time()
             self._plays_seen = self._farm.plays
-            self.history.append({"play": self._plays_seen, "seconds": round(now - self._play_started), "lost": self._farm.lost})
+            self.history.append({"play": self._plays_seen, "seconds": round(now - self._play_started), "lost": getattr(self._farm, "lost", False)})
             self._play_started = now
             self._save_report()     # after every play, so that a crash loses nothing
 
     def _save_report(self) -> None:
         """Write how the run goes to a file; nothing when it ended before a play was over, unless with an error."""
-        if self._profile is None or not (self.history or self.error):
+        if self._game is None or not (self.history or self.error):
             return
         times = [play["seconds"] for play in self.history]
         plays, lost = len(times), sum(play["lost"] for play in self.history)
         lines = [
-            f"# {self._profile.name}：{plays} / {self._profile.max_plays} 場", "",
+            f"# {self._settings.name}：{plays} / {self._settings.max_plays or '不限'} 場", "",
+            f"- 遊戲：{self._game.label}",
             f"- 開始：{datetime.fromtimestamp(self.started_at):%Y-%m-%d %H:%M:%S}",
             f"- 總時間：{(self.finished_at or time.time()) - self.started_at:.0f} 秒",
             f"- 平均每場：{sum(times) / plays:.1f} 秒" if plays else "- 平均每場：沒有完成的場次",
             f"- 過關 {plays - lost} 場，失敗 {lost} 場",
-            f"- 藥水：{self._farm.potions_used if self._farm else 0} / {self._profile.max_potions} 罐",
+            *([f"- 藥水：{getattr(self._farm, 'potions_used', 0)} / {self._settings.max_potions} 罐"] if self._game.has_potions else []),
+            f"- 停止原因：{(self._farm.runner.stop_reason if self._farm else '') or '–'}",
             f"- 錯誤：{self.error or '無'}", "", "| 場次 | 秒 | 結果 |", "|---|---|---|",
             *(f"| {play['play']} | {play['seconds']} | {'失敗' if play['lost'] else '過關'} |" for play in self.history),
             "", f"## 紀錄（最後 {LOG_LINES} 行）", "", "```text",
             *(f"{line['time']} [{line['name']}] {line['level']} {line['message']}" for line in self._log), "```", "",
         ]
-        path = config.run_dir / f"{datetime.fromtimestamp(self.started_at):%Y%m%d_%H%M%S}_{self._profile.name}.md"
+        path = config.run_dir / f"{datetime.fromtimestamp(self.started_at):%Y%m%d_%H%M%S}_{self._settings.name}.md"
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("\n".join(lines), encoding="utf-8")

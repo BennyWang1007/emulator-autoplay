@@ -1,4 +1,6 @@
-"""What the rules of the Tower of Saviors farm are called on the page, and which part of a play they belong to."""
+"""What the page calls the rules of each farm, which part of a play they belong to, and why a farm stopped."""
+
+# ---- Tower of Saviors ----
 
 STAGES = {"enter": "進關", "prepare": "備戰", "battle": "戰鬥", "result": "結算", "window": "視窗"}
 
@@ -46,3 +48,36 @@ RULES = {
     "go to events": ("enter", "遺跡 → 大型活動"),
     "go to raids": ("enter", "活動 → 討伐戰"),
 }
+
+# How the reason begins, and what to tell the user. Reaching the number of plays needs no message
+STOPS = {
+    "wrong team": "隊伍不符，已停止，沒有進關。請在遊戲裡換好隊伍，再按「開始」。",
+    "reached max potions": "藥水用到上限，已停止。",
+    "co-leader not found": "找不到指定的戰友，已停止。",
+}
+
+# ---- Thunder Fighter ----
+THUNDER_STAGES = {"enter": "進關", "battle": "戰鬥", "result": "結算"}
+
+THUNDER_RULES = {
+    "open stage": ("enter", "點選關卡"),
+    "start battle": ("enter", "出擊"),
+    "accept low power": ("enter", "戰力不足，仍要出擊"),
+    "battle": ("battle", "戰鬥中"),
+    "leave results": ("result", "離開結算"),
+}
+
+THUNDER_STOPS = {
+    "The battle did not start, probably out of stamina":
+        "按了「出擊」但沒有進關，多半是體力用完了，已停止。遊戲可能正在問要不要補充體力，程式沒有按，請自己決定。",
+    "The battle does not start": "按了好幾次「出擊」都沒有進關，已停止。",
+    "The battle does not end": "這一場打太久還沒結束，已停止。",
+    "Unknown screen": "認不得現在的畫面，已停止，沒有亂按。請回到關卡地圖，再按「開始」。",
+}
+
+THUNDER_NOTES = (
+    "先把遊戲停在關卡地圖，畫面上要看得到關卡的數字。",
+    "場數上限填 0，會一直刷到沒體力。",
+    "戰機會停在畫面中間最下面；遇到「戰力不足」會照樣出擊。",
+    "不會按補充體力或花鑽石的按鈕。",
+)

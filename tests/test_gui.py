@@ -1,4 +1,4 @@
-"""The page that runs Tower of Saviors profiles, without an emulator."""
+"""The page that runs the games, without an emulator."""
 import runpy
 import time
 from pathlib import Path
@@ -12,7 +12,7 @@ from autoplay.core.logger import Logger
 from autoplay.games.tos.farm import Farm
 from autoplay.games.tos.profile import available_profiles, load_profile
 from autoplay.gui import session as session_module
-from autoplay.gui.labels import RULES, STAGES
+from autoplay.gui.games import GAMES
 from autoplay.gui.server import create_app
 from autoplay.gui.session import Session
 from test_tos_farm import BATTLE, PREPARE, SLIFER, TERRY, FakeAnalyzer, FarmTool
@@ -46,7 +46,9 @@ def session(tool, monkeypatch, tmp_path):
     monkeypatch.setattr(Logger, "listeners", [])
     monkeypatch.setattr(session_module, "config", Config(screenshot_dir=tmp_path, run_dir=tmp_path / "runs"))
 
-    def create_farm(tool, profile, sleep):
+    def create_farm(game, tool, profile, sleep):
+        if game.key != "tos":
+            return game.create_farm(tool, profile, lambda seconds: sleep(min(seconds, 0.01)))
         return Farm(tool, profile, FakeAnalyzer(), sleep=lambda seconds: sleep(min(seconds, 0.01)))
     session = Session(lambda serial: tool, create_farm)
     yield session
@@ -67,15 +69,19 @@ def wait(condition, seconds=5):
 
 
 def start(client, **changes):
-    body = {"profile": TERRY, "device": "fake", "max_plays": 3, "max_potions": 0, **changes}
+    body = {"game": "tos", "profile": TERRY, "device": "fake", "max_plays": 3, "max_potions": 0, **changes}
     return client.post("/api/start", json=body, headers=HEADERS)
 
 
 def test_every_rule_has_a_label():
     for name in available_profiles():
         farm = Farm(FarmTool(), load_profile(name), FakeAnalyzer())
-        assert {rule.name for rule in farm.runner.rules} <= RULES.keys()
-    assert {stage for stage, _ in RULES.values()} <= STAGES.keys()
+        assert {rule.name for rule in farm.runner.rules} <= GAMES["tos"].rules.keys()
+    thunder = GAMES["thunder"]
+    farm = thunder.create_farm(FarmTool(), thunder.load(thunder.choices()[0]), time.sleep)
+    assert {rule.name for rule in farm.runner.rules} == thunder.rules.keys()
+    for game in GAMES.values():
+        assert {stage for stage, _ in game.rules.values()} <= game.stages.keys()
 
 
 def test_runs_pauses_and_stops(client, session, tool, load_image):
@@ -159,6 +165,8 @@ def test_the_exe_carries_no_screenshots():
     spec = (PROJECT_ROOT / "autoplay.spec").read_text(encoding="utf-8")
     assert '{tos}/assets/*.png' in spec
     assert '{tos}/assets"' not in spec.replace(', f"{tos}/assets")', "")
+    assert '{thunder}/assets/*' not in spec
+    assert '{thunder}/assets"' not in spec.replace(', f"{thunder}/assets")', "")
 
 
 def test_shows_why_it_ended(client, session, monkeypatch):
@@ -188,13 +196,13 @@ def test_saves_the_screen(client, tmp_path):
 
 @pytest.mark.parametrize("name", available_profiles())
 def test_describes_every_profile(client, name):
-    data = client.get(f"/api/profiles/{name}").json
+    data = client.get(f"/api/games/tos/{name}").json
     assert data["coleader"] in data["cards"]
     assert all(skill["card"] in data["cards"] for skill in data["skills"] if skill["card"])
 
 
 @pytest.mark.parametrize("changes, status", [
-    ({"profile": "../secret"}, 404), ({"profile": None}, 404), ({"device": ""}, 400),
+    ({"game": "chess"}, 404), ({"game": []}, 404), ({"game": "thunder"}, 404), ({"profile": "../secret"}, 404), ({"profile": None}, 404), ({"device": ""}, 400),
     ({"max_plays": 0}, 400), ({"max_plays": "5"}, 400), ({"max_potions": -1}, 400),
 ])
 def test_refuses_wrong_settings(client, session, changes, status):
@@ -206,3 +214,58 @@ def test_other_sites_cannot_use_it(client):
     assert client.post("/api/stop").status_code == 403
     assert client.get("/api/state", headers={"Host": "evil.example"}).status_code == 403
     assert client.get("/").status_code == 200
+
+
+def test_lists_the_games(client, monkeypatch):
+    monkeypatch.setattr("autoplay.gui.server.list_adb_devices", lambda: [])
+    tos, thunder = client.get("/api/setup").json["games"]
+    assert (tos["label"], tos["has_potions"], tos["min_plays"]) == ("神魔之塔", True, 1)
+    assert (thunder["label"], thunder["has_potions"], thunder["min_plays"]) == ("雷霆戰機", False, 0)
+    assert "第 47 關" in thunder["choices"]
+    assert client.get("/api/games/thunder/第 47 關").json == {"name": "第 47 關", "stage": 47, "max_plays": 0}
+
+
+def test_runs_thunder_fighter_and_then_tos(client, session, tool, load_image):
+    tool.swipe = lambda *_, **__: None
+    tool.screens = [load_image("thunder_fighter/stage_47.png")]
+    assert start(client, game="thunder", profile="第 47 關", max_plays=0).status_code == 200
+    wait(lambda: session.state()["rule"] == "start battle")
+    state = session.state()
+    assert (state["game"], state["profile"], state["stage"], state["max_plays"]) == ("thunder", "第 47 關", "enter", 0)
+    assert tool.ignore_dimmed
+    tool.screens = [load_image("thunder_fighter/battle.png")]
+    wait(lambda: session.state()["rule"] == "battle")
+    assert client.post("/api/limits", json={"max_plays": 1}, headers=HEADERS).status_code == 200
+    tool.screens = [load_image("thunder_fighter/results.png")]
+    wait(lambda: not session.busy)
+    state = session.state()
+    assert (state["plays"], state["max_plays"], state["error"]) == (1, 1, "")
+    report = Path(state["report"]).read_text(encoding="utf-8")
+    assert "- 遊戲：雷霆戰機" in report and "藥水" not in report
+
+    tool.screens = [load_image(PREPARE)]
+    start(client)
+    wait(lambda: session.state()["rule"] == "start battle")
+    assert not tool.ignore_dimmed       # what one game sets does not stay for the next
+
+
+def test_every_reason_to_stop_thunder_fighter_is_explained():
+    source = (PROJECT_ROOT / "autoplay/games/thunder_fighter/farm.py").read_text(encoding="utf-8")
+    for reason in GAMES["thunder"].stops:
+        assert f'"{reason}"' in source
+
+
+def test_a_screen_between_battle_and_results_is_not_stuck(client, session, tool, load_image, monkeypatch):
+    """The farm keeps track of when it last knew the screen, also when the page watches its steps."""
+    monkeypatch.setattr("autoplay.games.thunder_fighter.farm.STUCK_SECONDS", 1)
+    tool.swipe = lambda *_, **__: None
+    battle = load_image("thunder_fighter/battle.png")
+    tool.screens = [battle]
+    start(client, game="thunder", profile="第 47 關", max_plays=1)
+    time.sleep(1.3)
+    tool.screens = [battle // 3]        # "victory" darkens the battle
+    time.sleep(0.3)
+    assert session.busy
+    tool.screens = [load_image("thunder_fighter/results.png")]
+    wait(lambda: not session.busy)
+    assert (session.state()["plays"], session.state()["stop_reason"]) == (1, "all plays done")

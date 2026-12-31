@@ -4,7 +4,7 @@
 
 ```powershell
 python -m pip install -e ".[dev]"                  # 安裝套件；用 uv 的話是 uv sync --extra dev
-python main.py                                     # 從這裡開始：開視窗操作神魔的設定檔；先安裝：pip install -e ".[gui]"，加 gui --browser 則用瀏覽器
+python main.py                                     # 從這裡開始：開視窗，左上角的三橫線選遊戲（神魔、雷霆戰機）；先安裝：pip install -e ".[gui]"，加 gui --browser 則用瀏覽器
 python -m autoplay.games.tos.sync_assets           # 從模擬器更新神魔卡圖，只處理新檔
 python -m autoplay.games.tos.card_names            # 從遊戲資源更新角色名稱與 id 的對應表 card_names.json
 python -m autoplay tos                             # 列出神魔的設定檔
@@ -28,7 +28,7 @@ python -m pytest                                   # 離線測試，不需要模
   python -m PyInstaller autoplay.spec --distpath . --workpath output/exe/build
   ```
 
-- `autoplay/gui/`：神魔的操作頁面，只有這台電腦連得到；「存下畫面」會存到 `screenshots/captures/`，每次執行的場次與時長自動存到 `output/runs/`
+- `autoplay/gui/`：神魔與雷霆戰機的操作頁面，要加遊戲就寫在 `games.py`，只有這台電腦連得到；「存下畫面」會存到 `screenshots/captures/`，每次執行的場次與時長自動存到 `output/runs/`
 - `autoplay/games/<遊戲>/`：各遊戲的規則、圖片（`assets/templates.toml`）與設定檔（`profiles/`）
 - 設定檔命名：`<關卡類型>_<隊伍>.toml`，同關卡同隊伍有多個版本時才加日期
 - 技能設定：`choose` 是點頭像後要選的方塊，直接發動的技能不用填。遊戲設定的「技能確認」要**關閉**，不然只有一個技能的卡也會跳出確認選單（目前不支援）

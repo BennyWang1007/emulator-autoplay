@@ -3,7 +3,7 @@
     python -m autoplay tos                              list the profiles
     python -m autoplay tos 刷關_terry --max-plays 50
     python -m autoplay tos --team [screenshot.png]      show who is in the team during a battle
-    python -m autoplay gui                              run the profiles from a window
+    python -m autoplay gui                              run Tower of Saviors or Thunder Fighter from a window
     python -m autoplay cats battle                      F7: deploying cats on / off, F10: Catamin A on / off
     python -m autoplay cats expedition
     python -m autoplay cats team [screenshot.png]       show the cats, their forms and prices
@@ -198,7 +198,7 @@ def main(argv: list[str] | None = None) -> None:
     thunder.add_argument("--max-plays", type=int, default=25, help="0: until the stamina is used up (%(default)s)")
     thunder.set_defaults(run=run_thunder)
 
-    gui = games.add_parser("gui", help="run Tower of Saviors profiles from a window")
+    gui = games.add_parser("gui", help="run Tower of Saviors or Thunder Fighter from a window")
     gui.add_argument("--browser", action="store_true", help="use the browser instead of a window")
     gui.add_argument("--no-browser", action="store_true", help="only serve the page, without opening anything")
     gui.add_argument("--port", type=int, default=8765, help="for the browser (%(default)s)")
