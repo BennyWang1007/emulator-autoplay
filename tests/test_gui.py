@@ -128,6 +128,22 @@ def test_tells_when_the_user_is_needed(client, session, tool, load_image, monkey
     wait(lambda: session._farm.needs_user == "")        # nor when the user pauses it later
 
 
+def test_tells_what_the_team_lacks(client, session, tool, load_image):
+    tool.screens = [load_image("tos/raid_prepare_wrong_team.png")]
+    create_farm = session._create_farm
+
+    def with_wrong_team(*arguments, **options):
+        farm = create_farm(*arguments, **options)
+        farm.analyzer.missing = {farm.profile.leader}
+        return farm
+    session._create_farm = with_wrong_team
+    start(client, profile="討伐戰_帝釋天")
+    wait(lambda: not session.busy)
+    state = session.state()
+    assert (state["stop_reason"], state["missing"], state["plays"]) == ("wrong team", ["leader 帝釋天"], 0)
+    assert tool.clicks == []
+
+
 def test_shows_why_it_ended(client, session, monkeypatch):
     monkeypatch.setattr(session, "_create_tool", lambda serial: (_ for _ in ()).throw(RuntimeError("no emulator")))
     start(client)

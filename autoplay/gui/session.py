@@ -129,6 +129,9 @@ class Session:
                 "status": status,
                 "error": self.error,
                 "needs_user": farm.needs_user if farm and status == "paused" else "",
+                # Why it ended by itself, and what the team lacked if that was the reason
+                "stop_reason": farm.runner.stop_reason if farm and status == "idle" else "",
+                "missing": farm.missing if farm and status == "idle" else [],
                 "profile": profile.name if profile else "",
                 "plays": farm.plays if farm else 0,
                 "potions": farm.potions_used if farm else 0,

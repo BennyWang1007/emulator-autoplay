@@ -5,6 +5,9 @@ const FILTERS = { water: "水", fire: "火", earth: "木", light: "光", dark: "
   beast: "獸", dragon: "龍", elf: "妖", machine: "機械", heart: "心" };
 const REASONS = { "The bag is full": "背包滿了，請先整理", "The team died": "隊伍戰死，請自行決定是否復活",
   "No skill ready": "沒有可用的技能，請接手操作" };
+// Reaching the number of plays is how a run should end, so that needs no message
+const STOPS = { "wrong team": "隊伍不符，已停止，沒有進關。請在遊戲裡換好隊伍，再按「開始」。",
+  "reached max potions": "藥水用到上限，已停止。", "co-leader not found": "找不到指定的戰友，已停止。" };
 let setup = { rules: {}, stages: {} }, profile = null, state = { status: "idle" };
 let logId = 0, frame = -1, shownAlert = "", noted = "";
 
@@ -22,9 +25,14 @@ async function api(path, body) {
   return response.json();
 }
 
-function showAlert(text) {
+function showAlert(text, details = []) {
   shownAlert = text;
-  $("alert").textContent = text;
+  $("alert").replaceChildren(make("strong", text));
+  if (details.length) {
+    const list = make("ul");
+    list.append(...details.map(detail => make("li", detail)));
+    $("alert").append(list);
+  }
   $("alert").hidden = !text;
 }
 
@@ -102,6 +110,16 @@ function drawBoxes() {
   }));
 }
 
+// The program lists them as "leader X", "co-leader X", "X at position 3" or "X (0 of 1)"
+function describeMissing(text) {
+  let match = text.match(/^(co-)?leader (.+)$/);
+  if (match) return `${match[1] ? "戰友" : "隊長"}：${match[2]}`;
+  match = text.match(/^(.+) at position (\d+)$/);
+  if (match) return `第 ${Number(match[2]) + 1} 格：${match[1]}`;
+  match = text.match(/^(.+) \((\d+) of (\d+)\)$/);
+  return match ? `隊員：${match[1]}（要 ${match[3]} 張，只有 ${match[2]} 張）` : text;
+}
+
 function showState() {
   const active = state.status !== "idle", rule = setup.rules[state.rule];
   $("status").textContent = STATUS[state.status];
@@ -130,13 +148,17 @@ function showState() {
   $("report").textContent = state.report ? "已存到 " + state.report : "每打完一場會自動存檔";
 
   const reason = state.needs_user && `需要你處理：${REASONS[state.needs_user] || state.needs_user}。處理完按「繼續」。`;
-  const message = reason || state.error;
-  if (message) showAlert(message);
-  else if (noted && shownAlert === noted) showAlert("");
+  const message = reason || state.error || STOPS[state.stop_reason] || "";
+  // Once is enough: the page asks twice a second, and a message of a button must stay readable
+  if (message && message !== noted) {
+    showAlert(message, (state.missing || []).map(describeMissing));   // an older program does not send it
+    $("alert").scrollIntoView({ block: "nearest" });
+  }
+  else if (!message && noted && shownAlert === noted) showAlert("");
   if (message && message !== noted && window.Notification && Notification.permission === "granted")
     new Notification("autoplay", { body: message });
   noted = message;
-  document.title = (reason ? "需要處理 · " : active ? `${state.plays}/${state.max_plays} · ` : "") + "autoplay";
+  document.title = (message ? "需要處理 · " : active ? `${state.plays}/${state.max_plays} · ` : "") + "autoplay";
 }
 
 function addLog(lines) {

@@ -81,6 +81,7 @@ class Farm:
         self.plays = 0
         self.potions_used = 0
         self.defeats = 0        # raids lost in a row
+        self.missing: list[str] = []    # what the team lacked when it stopped because of that
         self.needs_user = ""    # why it paused, when only the user can go on
         self._new_battle(started=False)
 
@@ -548,7 +549,8 @@ class Farm:
     def _stop_wrong_team(self) -> None:
         self.wrong_team_screens += 1
         if self.wrong_team_screens >= WRONG_TEAM_SCREENS:
-            self.logger.error(f"Wrong team, missing: {', '.join(self._missing_from_team())}")
+            self.missing = self._missing_from_team()
+            self.logger.error(f"Wrong team, missing: {', '.join(self.missing)}")
             self.runner.stop("wrong team")
 
     def _use_potion(self) -> None:

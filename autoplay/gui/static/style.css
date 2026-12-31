@@ -40,7 +40,9 @@ select:disabled { opacity: .65; cursor: not-allowed; }
 .status.running { background: var(--accent-soft); color: var(--accent); }
 .status.paused, .status.stopping, .status.starting { background: var(--warn-soft); color: var(--warn); }
 .status.offline { color: var(--danger); }
-.alert { background: var(--warn-soft); color: var(--warn); border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; }
+.alert { background: var(--warn-soft); color: var(--warn); border-radius: 6px; padding: 14px 18px; margin-bottom: 14px;
+  border: 2px solid var(--warn); font-size: 16px; }
+.alert ul { margin: 8px 0 0; padding-left: 20px; font-size: 15px; }
 .numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1px; background: var(--line);
   border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 14px; }
 .numbers div { background: var(--panel); padding: 10px 14px; }

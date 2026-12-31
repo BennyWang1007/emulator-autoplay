@@ -60,9 +60,11 @@ class GameRunner:
         self.sleep = sleep
         self.logger = Logger("runner")
         self._stopped = False
+        self.stop_reason = ""
 
     def stop(self, reason: str) -> None:
         self.logger.info(f"Stop: {reason}")
+        self.stop_reason = reason
         self._stopped = True
 
     def run(self) -> None:
