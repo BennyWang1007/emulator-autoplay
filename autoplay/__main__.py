@@ -106,7 +106,8 @@ def run_thunder(args: argparse.Namespace) -> None:
     from autoplay.games.thunder_fighter.farm import Farm
     print("F8: pause / resume, F9: exit")
     try:
-        farm = Farm(ScriptTool(scale_factor=0.5), args.stage, args.max_plays)
+        farm = Farm(ScriptTool(scale_factor=0.5), args.stage, args.max_plays,
+                    use_ads=args.use_ads, use_diamonds=args.use_diamonds)
     except ValueError as error:
         raise SystemExit(str(error))
     farm.run()
@@ -196,6 +197,8 @@ def main(argv: list[str] | None = None) -> None:
     thunder = games.add_parser("thunder", help="Thunder Fighter: Unite")
     thunder.add_argument("--stage", type=int, default=39, help="number on the map (%(default)s)")
     thunder.add_argument("--max-plays", type=int, default=25, help="0: until the stamina is used up (%(default)s)")
+    thunder.add_argument("--use-ads", action="store_true", help="watch ads when the stamina is used up")
+    thunder.add_argument("--use-diamonds", action="store_true", help="... or pay 50 diamonds, after the ads")
     thunder.set_defaults(run=run_thunder)
 
     gui = games.add_parser("gui", help="run Tower of Saviors or Thunder Fighter from a window")

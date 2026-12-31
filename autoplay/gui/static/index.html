@@ -22,18 +22,20 @@
     <button id="close" class="quiet">關閉</button>
   </div>
   <nav id="games"></nav>
-  <p id="locked" class="hint" hidden>執行中不能換遊戲，請先停止。</p>
+  <p id="locked" class="hint" hidden>執行中不能換遊戲</p>
 </dialog>
 
 <div id="alert" class="alert" role="alert" hidden></div>
 
 <section class="controls">
   <label class="grow"><span id="choice_label">設定檔</span> <select id="profile"></select></label>
-  <label>場數上限 <input id="max_plays" type="number" min="1" max="9999"></label>
+  <label><span id="plays_label">場數上限</span> <input id="max_plays" type="number" min="1" max="9999"></label>
   <label class="potions">藥水上限 <input id="max_potions" type="number" min="0" max="9999"></label>
+  <fieldset id="options" hidden></fieldset>
   <button id="start" class="primary">開始</button>
   <button id="pause" hidden>暫停</button>
   <button id="stop" class="danger" hidden>停止</button>
+  <span id="hint" class="hint"></span>
 </section>
 
 <section class="numbers">
@@ -59,15 +61,11 @@
     <section class="panel">
       <h2>目前進度</h2>
       <ol id="stages"></ol>
-      <p class="hint">最後符合的規則：<b id="rule">–</b></p>
+      <p class="hint">動作：<b id="rule">–</b></p>
       <div class="tos">
-        <h3>技能順序（用完從頭循環）</h3>
+        <h3>技能順序（循環）</h3>
         <ol id="skills"></ol>
       </div>
-    </section>
-    <section id="notes_panel" class="panel" hidden>
-      <h2>開始之前</h2>
-      <ul id="notes"></ul>
     </section>
     <section class="panel tos">
       <h2>隊伍要求</h2>

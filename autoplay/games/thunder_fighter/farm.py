@@ -25,10 +25,18 @@ PAUSE_BARS = ((46, 36, 5, 23), (70, 36, 5, 23))
 PAUSE_COLOR = (255, 192, 1)     # BGR
 PAUSE_TOLERANCE = 40
 LOW_POWER_CONFIRM = (625, 843)
+# The window to refill stamina. A button is yellow, or gray once it is used up for today
+AD_BUTTON = (648, 966)
+DIAMOND_BUTTON = (253, 966)
+REFILL_CLOSE = (818, 376)
+BUTTON_EDGE = 105           # from the center of a button to where nothing is written on it
+PRICE_SCORE = 0.95          # the price must be the known one, as the game does not ask again
+
 PLANE_DRAGS = 3             # per battle: the first may come before the plane can be moved
 
 START_TRIES = 5             # how often to press the start button before giving up, for example without stamina
 STUCK_SECONDS = 40          # how long nothing known may be on the screen
+AD_SECONDS = 120            # ... after an ad was started
 BATTLE_SECONDS = 300        # how long a battle may take
 
 
@@ -46,7 +54,10 @@ class Farm:
         max_plays: int,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
+        use_ads: bool = False,
+        use_diamonds: bool = False,
     ) -> None:
+        """use_ads, use_diamonds: how to refill the stamina when it is used up; ads come first, they are free."""
         if stage not in available_stages():
             raise ValueError(f"No images for stage {stage}, only for: {', '.join(map(str, available_stages()))}")
         self.tool = tool
@@ -58,6 +69,11 @@ class Farm:
         self.templates = load_templates(ASSET_DIR, tool.scale_factor)
         self.plays = 0
         self.failed = False
+        self.use_ads = use_ads
+        self.use_diamonds = use_diamonds
+        self.refilled = False       # since the last battle
+        self.watching_ad = False
+        self.close_tries = 0
         self.start_tries = 0
         self.drags = 0
         self.battle_started_at: float | None = None
@@ -78,6 +94,7 @@ class Farm:
             Rule("battle", self._in_battle, self._battle, wait=1),
             Rule("accept low power", self.templates["low_power"],
                  lambda: self.tool.click_unscaled(*LOW_POWER_CONFIRM), wait=4),
+            Rule("refill stamina", self.templates["refill"], self._refill, wait=3),
             Rule("start battle", self._stage_opened, self._start_battle, wait=4),
             Rule("open stage", self.templates[f"stage_{self.stage}_node"], wait=1),
         ]
@@ -118,10 +135,45 @@ class Farm:
         self.start_tries += 1
         self.tool.click_found()
 
+    def _refill(self) -> None:
+        """Refill once when the start button asked for it, close the window, and try to start again."""
+        self.watching_ad = False
+        if self.start_tries and self.refilled:
+            self._give_up("The refill did not work")
+        elif self.start_tries:
+            if self.use_ads and self._is_yellow(AD_BUTTON):
+                self.logger.info("Refill: ad")
+                self.watching_ad = True
+                self._press_refill(AD_BUTTON)
+            elif self.use_diamonds and self._is_yellow(DIAMOND_BUTTON) and self._price_is_known():
+                self.logger.info("Refill: 50 diamonds")
+                self._press_refill(DIAMOND_BUTTON)
+            else:
+                self.runner.stop("out of stamina")
+        elif self.close_tries >= START_TRIES:
+            self._give_up("The refill window does not close")
+        else:
+            self.close_tries += 1
+            self.tool.click_unscaled(*REFILL_CLOSE)
+
+    def _press_refill(self, button: tuple[int, int]) -> None:
+        self.refilled = True
+        self.start_tries = self.close_tries = 0
+        self.tool.click_unscaled(*button)
+
+    def _is_yellow(self, button: tuple[int, int]) -> bool:
+        x, y = button[0] - BUTTON_EDGE, button[1]
+        blue, _, red = self.tool.original_screen[y - 15:y + 15, x - 10:x + 10].reshape(-1, 3).mean(axis=0)
+        return bool(red - blue > 80)
+
+    def _price_is_known(self) -> bool:
+        return self.tool.find_template_from_screen(self.templates["diamond_price"]) and self.tool.found_score > PRICE_SCORE
+
     def _battle(self) -> None:
         if self.battle_started_at is None:
             self.battle_started_at = self.clock()
-            self.start_tries = 0
+            self.start_tries = self.close_tries = 0
+            self.refilled = self.watching_ad = False
             self.drags = 0
         if self.drags < PLANE_DRAGS:
             self.drags += 1
@@ -141,9 +193,8 @@ class Farm:
             self.runner.stop("all plays done")
 
     def _check_stuck(self) -> None:
-        if self.clock() - self.last_known_at > STUCK_SECONDS:
-            # Without stamina the game offers to use or buy some, which only the user may do
-            self._give_up("The battle did not start, probably out of stamina" if self.start_tries else "Unknown screen")
+        if self.clock() - self.last_known_at > (AD_SECONDS if self.watching_ad else STUCK_SECONDS):
+            self._give_up("Unknown screen")
 
     def _give_up(self, reason: str) -> None:
         """Never tap on an unknown screen: a button there may spend diamonds."""

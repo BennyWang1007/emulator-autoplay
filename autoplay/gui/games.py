@@ -24,7 +24,9 @@ class Game:
     stages: ClassVar[dict[str, str]]        # parts of a play
     rules: ClassVar[dict[str, tuple[str, str]]]
     stops: ClassVar[dict[str, str]]         # how a stop reason begins, and what to tell the user
-    notes: ClassVar[tuple[str, ...]] = ()   # what to know before starting
+    hint: ClassVar[str] = ""                # what to do before starting
+    options: ClassVar[dict[str, str]] = {}  # settings that are on or off, and their labels
+    options_label: ClassVar[str] = ""
     min_plays: ClassVar[int] = 1            # 0 when it can go on without a limit
     has_potions: ClassVar[bool] = False
 
@@ -41,8 +43,8 @@ class Game:
     def create_farm(self, tool: Any, settings: Any, sleep: Sleep) -> Any:
         raise NotImplementedError
 
-    def set_limits(self, farm: Any, settings: Any) -> None:
-        """Pass on limits that changed while the farm runs."""
+    def update(self, farm: Any, settings: Any) -> None:
+        """Pass on limits and options that changed while the farm runs."""
         raise NotImplementedError
 
 
@@ -70,7 +72,7 @@ class TowerOfSaviors(Game):
     def create_farm(self, tool: Any, settings: Profile, sleep: Sleep) -> TosFarm:
         return TosFarm(tool, settings, sleep=sleep)
 
-    def set_limits(self, farm: TosFarm, settings: Profile) -> None:
+    def update(self, farm: TosFarm, settings: Profile) -> None:
         farm.profile = settings
 
 
@@ -79,6 +81,8 @@ class StageRun:
     name: str
     stage: int
     max_plays: int = 0
+    use_ads: bool = False
+    use_diamonds: bool = False
 
 
 class ThunderFighter(Game):
@@ -88,7 +92,9 @@ class ThunderFighter(Game):
     stages = labels.THUNDER_STAGES
     rules = labels.THUNDER_RULES
     stops = labels.THUNDER_STOPS
-    notes = labels.THUNDER_NOTES
+    hint = "先停在關卡地圖"
+    options = labels.THUNDER_OPTIONS
+    options_label = "恢復體力"
     min_plays = 0
 
     def choices(self) -> list[str]:
@@ -100,17 +106,18 @@ class ThunderFighter(Game):
         return StageRun(choice, int(match[0]))
 
     def create_farm(self, tool: Any, settings: StageRun, sleep: Sleep) -> thunder.Farm:
-        return thunder.Farm(tool, settings.stage, settings.max_plays, sleep=sleep)
+        return thunder.Farm(tool, settings.stage, settings.max_plays, sleep=sleep,
+                            use_ads=settings.use_ads, use_diamonds=settings.use_diamonds)
 
-    def set_limits(self, farm: thunder.Farm, settings: StageRun) -> None:
+    def update(self, farm: thunder.Farm, settings: StageRun) -> None:
         farm.max_plays = settings.max_plays
+        farm.use_ads, farm.use_diamonds = settings.use_ads, settings.use_diamonds
 
 
 GAMES: dict[str, Game] = {game.key: game for game in (TowerOfSaviors(), ThunderFighter())}
 
 
-def with_limits(settings: Any, max_plays: int | None, max_potions: int | None) -> Any:
-    """The same settings with other limits; None, or a limit that the game does not have, changes nothing."""
-    limits = {"max_plays": max_plays, "max_potions": max_potions}
-    return replace(settings, **{name: value for name, value in limits.items()
+def with_changes(settings: Any, changes: dict[str, Any]) -> Any:
+    """The same settings with other values; None, or something that the game does not have, changes nothing."""
+    return replace(settings, **{name: value for name, value in changes.items()
                                 if value is not None and hasattr(settings, name)})

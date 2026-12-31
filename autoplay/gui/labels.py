@@ -51,9 +51,9 @@ RULES = {
 
 # How the reason begins, and what to tell the user. Reaching the number of plays needs no message
 STOPS = {
-    "wrong team": "隊伍不符，已停止，沒有進關。請在遊戲裡換好隊伍，再按「開始」。",
-    "reached max potions": "藥水用到上限，已停止。",
-    "co-leader not found": "找不到指定的戰友，已停止。",
+    "wrong team": "隊伍不符，請換好隊伍再開始。",
+    "reached max potions": "藥水用到上限。",
+    "co-leader not found": "找不到指定的戰友。",
 }
 
 # ---- Thunder Fighter ----
@@ -61,6 +61,7 @@ THUNDER_STAGES = {"enter": "進關", "battle": "戰鬥", "result": "結算"}
 
 THUNDER_RULES = {
     "open stage": ("enter", "點選關卡"),
+    "refill stamina": ("enter", "恢復體力"),
     "start battle": ("enter", "出擊"),
     "accept low power": ("enter", "戰力不足，仍要出擊"),
     "battle": ("battle", "戰鬥中"),
@@ -68,16 +69,13 @@ THUNDER_RULES = {
 }
 
 THUNDER_STOPS = {
-    "The battle did not start, probably out of stamina":
-        "按了「出擊」但沒有進關，多半是體力用完了，已停止。遊戲可能正在問要不要補充體力，程式沒有按，請自己決定。",
-    "The battle does not start": "按了好幾次「出擊」都沒有進關，已停止。",
-    "The battle does not end": "這一場打太久還沒結束，已停止。",
-    "Unknown screen": "認不得現在的畫面，已停止，沒有亂按。請回到關卡地圖，再按「開始」。",
+    "out of stamina": "體力用完了。",
+    "The battle does not start": "無法進關，可能體力和今天的恢復次數都用完了。",
+    "The battle does not end": "戰鬥超時。",
+    "The refill did not work": "恢復體力失敗。",
+    "The refill window does not close": "體力視窗關不掉。",
+    "Unknown screen": "認不得畫面，請回到關卡地圖再開始。",
 }
 
-THUNDER_NOTES = (
-    "先把遊戲停在關卡地圖，畫面上要看得到關卡的數字。",
-    "場數上限填 0，會一直刷到沒體力。",
-    "戰機會停在畫面中間最下面；遇到「戰力不足」會照樣出擊。",
-    "不會按補充體力或花鑽石的按鈕。",
-)
+# Settings to tick
+THUNDER_OPTIONS = {"use_ads": "廣告", "use_diamonds": "鑽石（每次 50）"}

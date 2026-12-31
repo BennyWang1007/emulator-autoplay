@@ -203,6 +203,8 @@ def test_describes_every_profile(client, name):
 
 @pytest.mark.parametrize("changes, status", [
     ({"game": "chess"}, 404), ({"game": []}, 404), ({"game": "thunder"}, 404), ({"profile": "../secret"}, 404), ({"profile": None}, 404), ({"device": ""}, 400),
+    ({"options": {"use_ads": True}}, 400), ({"options": []}, 400),
+    ({"game": "thunder", "profile": "第 47 關", "options": {"use_diamonds": 1}}, 400),
     ({"max_plays": 0}, 400), ({"max_plays": "5"}, 400), ({"max_potions": -1}, 400),
 ])
 def test_refuses_wrong_settings(client, session, changes, status):
@@ -222,7 +224,8 @@ def test_lists_the_games(client, monkeypatch):
     assert (tos["label"], tos["has_potions"], tos["min_plays"]) == ("神魔之塔", True, 1)
     assert (thunder["label"], thunder["has_potions"], thunder["min_plays"]) == ("雷霆戰機", False, 0)
     assert "第 47 關" in thunder["choices"]
-    assert client.get("/api/games/thunder/第 47 關").json == {"name": "第 47 關", "stage": 47, "max_plays": 0}
+    assert client.get("/api/games/thunder/第 47 關").json == {
+        "name": "第 47 關", "stage": 47, "max_plays": 0, "use_ads": False, "use_diamonds": False}
 
 
 def test_runs_thunder_fighter_and_then_tos(client, session, tool, load_image):
@@ -235,7 +238,9 @@ def test_runs_thunder_fighter_and_then_tos(client, session, tool, load_image):
     assert tool.ignore_dimmed
     tool.screens = [load_image("thunder_fighter/battle.png")]
     wait(lambda: session.state()["rule"] == "battle")
-    assert client.post("/api/limits", json={"max_plays": 1}, headers=HEADERS).status_code == 200
+    assert client.post("/api/limits", json={"max_plays": 1, "options": {"use_ads": True}}, headers=HEADERS).status_code == 200
+    assert session.state()["options"] == {"use_ads": True, "use_diamonds": False}
+    assert session._farm.use_ads and not session._farm.use_diamonds
     tool.screens = [load_image("thunder_fighter/results.png")]
     wait(lambda: not session.busy)
     state = session.state()

@@ -95,4 +95,9 @@ li.now { background: var(--accent-soft); color: var(--accent) !important; font-w
 #games button:hover:enabled { border-color: var(--line); }
 #games button:disabled { opacity: .65; cursor: not-allowed; }
 #games [aria-current] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-#notes { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+#options { display: flex; gap: 14px; margin: 0; padding: 0; border: 0; }
+#options legend { padding: 0 0 4px; color: var(--soft); font-size: 13px; }
+#options label { padding: 7px 0; color: var(--text); }
+#options input { width: auto; }
+.controls .hint { flex-basis: 100%; margin: 0; }
+.controls .hint:empty { display: none; }

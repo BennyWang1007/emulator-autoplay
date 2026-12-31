@@ -12,7 +12,7 @@ from flask import Flask, Response, abort, jsonify, request
 from autoplay.config import config
 from autoplay.core.device import list_adb_devices
 from autoplay.core.templates import read_image
-from autoplay.gui.games import GAMES, Game, with_limits
+from autoplay.gui.games import GAMES, Game, with_changes
 from autoplay.gui.session import Session, encode
 
 HOSTS = ("127.0.0.1", "localhost")
@@ -30,7 +30,8 @@ def create_tool(serial: str) -> Any:
 def describe(game: Game) -> dict:
     return {
         "key": game.key, "label": game.label, "choice_label": game.choice_label, "choices": game.choices(),
-        "stages": game.stages, "stops": game.stops, "notes": game.notes,
+        "stages": game.stages, "stops": game.stops, "hint": game.hint,
+        "options": game.options, "options_label": game.options_label,
         "rules": {name: {"stage": stage, "label": label} for name, (stage, label) in game.rules.items()},
         "min_plays": game.min_plays, "has_potions": game.has_potions,
     }
@@ -44,6 +45,15 @@ def limit(name: str, minimum: int) -> int | None:
     if type(value) is not int or not minimum <= value <= MAX_LIMIT:
         abort(Response(f"{name} 要是 {minimum} 到 {MAX_LIMIT} 的整數", 400))
     return value
+
+
+def changes(game: Game) -> dict[str, Any]:
+    """The limits and options of the request."""
+    options = (request.get_json(silent=True) or {}).get("options", {})
+    if not isinstance(options, dict) or not options.keys() <= game.options.keys() \
+            or any(type(value) is not bool for value in options.values()):
+        abort(Response("選項不正確", 400))
+    return {"max_plays": limit("max_plays", game.min_plays), "max_potions": limit("max_potions", 0), **options}
 
 
 def create_app(session: Session) -> Flask:
@@ -109,13 +119,13 @@ def create_app(session: Session) -> Flask:
     def start() -> Response:
         body = request.get_json(silent=True) or {}
         game, chosen = find_settings(body.get("game"), body.get("profile"))
-        chosen = with_limits(chosen, limit("max_plays", game.min_plays), limit("max_potions", 0))
-        session.start(serial(), game, chosen)
+        session.start(serial(), game, with_changes(chosen, changes(game)))
         return jsonify(ok=True)
 
     @app.post("/api/limits")
     def limits() -> Response:
-        session.set_limits(limit("max_plays", session.game.min_plays if session.game else 1), limit("max_potions", 0))
+        if session.game:
+            session.change(changes(session.game))
         return jsonify(ok=True)
 
     @app.post("/api/<any(pause,resume,stop):button>")

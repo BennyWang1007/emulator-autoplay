@@ -76,8 +76,17 @@ async function showGame(key) {
     item.dataset.stage = stage;
     return item;
   }));
-  $("notes").replaceChildren(...game.notes.map(note => make("li", note)));
-  $("notes_panel").hidden = !game.notes.length;
+  $("hint").textContent = game.hint;
+  $("plays_label").textContent = game.min_plays ? "場數上限" : "場數（0＝不限）";
+  $("options").hidden = !Object.keys(game.options).length;
+  $("options").replaceChildren(make("legend", game.options_label), ...Object.entries(game.options).map(([name, label]) => {
+    const row = make("label", undefined, "check"), box = make("input");
+    box.type = "checkbox";
+    box.name = name;
+    box.onchange = sendLimits;
+    row.append(box, " " + label);
+    return row;
+  }));
   document.querySelectorAll(".potions").forEach(element => { element.hidden = !game.has_potions; });
   document.querySelectorAll(".tos").forEach(element => { element.hidden = game.key !== "tos"; });
   [...$("games").children].forEach(button => {
@@ -93,6 +102,7 @@ async function showGame(key) {
 function showLimits(values) {
   $("max_plays").value = values.max_plays;
   $("max_potions").value = values.max_potions ?? 0;
+  for (const box of $("options").querySelectorAll("input")) box.checked = (values.options || values)[box.name];
 }
 
 async function showProfile() {
@@ -181,7 +191,7 @@ function showState() {
   $("history").replaceChildren(...(history.length ? history.map(play =>
     make("li", `${play.play}. ${clock(play.seconds)}${play.lost ? " 失敗" : ""}`, play.lost ? "lost" : "")) : [make("li", "還沒有完成的場次")]));
 
-  $("report").textContent = mine && state.report ? "已存到 " + state.report : "每打完一場會自動存檔";
+  $("report").textContent = mine && state.report ? "已存到 " + state.report : "";
 
   const reason = state.needs_user && `需要你處理：${REASONS[state.needs_user] || state.needs_user}。處理完按「繼續」。`;
   const stops = Object.entries((findGame(state.game) || { stops: {} }).stops);
@@ -245,15 +255,18 @@ function limits() {
   const ids = game.has_potions ? ["max_plays", "max_potions"] : ["max_plays"];
   for (const id of ids)
     if (!$(id).reportValidity() || $(id).value === "") throw new Error("請填入" + (game.has_potions ? "場數與藥水上限" : "場數上限"));
-  return Object.fromEntries(ids.map(id => [id, Number($(id).value)]));
+  const options = Object.fromEntries([...$("options").querySelectorAll("input")].map(box => [box.name, box.checked]));
+  return { ...Object.fromEntries(ids.map(id => [id, Number($(id).value)])), options };
 }
+
+const sendLimits = press(async () => { if (state.status !== "idle") await api("limits", limits()); });
 
 $("start").onclick = press(() => api("start", { game: game.key, profile: $("profile").value, device: $("device").value, ...limits() }));
 $("pause").onclick = press(() => api(state.status === "paused" ? "resume" : "pause", {}));
 $("stop").onclick = press(() => api("stop", {}));
 $("capture").onclick = press(() => api("capture", { device: $("device").value }));
 $("save").onclick = press(async () => { $("saved").textContent = "已存到 " + (await api("screenshot", {})).path; });
-$("max_plays").onchange = $("max_potions").onchange = press(async () => { if (state.status !== "idle") await api("limits", limits()); });
+$("max_plays").onchange = $("max_potions").onchange = sendLimits;
 $("profile").onchange = press(showProfile);
 $("boxes").onchange = drawBoxes;
 $("menu").onclick = () => $("drawer").showModal();      // Esc closes it

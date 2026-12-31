@@ -32,3 +32,12 @@ search = { pad = 20 }
 [templates.low_power]
 position = [130, 650]
 search = { pad = 10 }
+
+# ---- Buying stamina ----
+[templates.refill]
+position = [366, 358]
+search = { pad = 10 }
+
+[templates.diamond_price]
+position = [240, 946]
+search = { pad = 6 }

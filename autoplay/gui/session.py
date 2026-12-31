@@ -16,7 +16,7 @@ from autoplay.config import config
 from autoplay.core.logger import Logger
 from autoplay.core.runner import Rule
 from autoplay.core.vision import Match
-from autoplay.gui.games import Game, Sleep, with_limits
+from autoplay.gui.games import Game, Sleep, with_changes
 
 LOG_LINES = 500
 PAUSE_STEP = 0.1
@@ -88,14 +88,14 @@ class Session:
                 self.status = "stopping"
                 self._stop.set()
 
-    def set_limits(self, max_plays: int | None, max_potions: int | None) -> None:
+    def change(self, changes: dict[str, Any]) -> None:
         """Counts from the next time the script looks at them."""
         with self._lock:
             if self._game is None:
                 return
-            self._settings = with_limits(self._settings, max_plays, max_potions)
+            self._settings = with_changes(self._settings, changes)
             if self._farm:
-                self._game.set_limits(self._farm, self._settings)
+                self._game.update(self._farm, self._settings)
 
     def capture(self, serial: str) -> None:
         """Look at the emulator while nothing runs."""
@@ -145,6 +145,7 @@ class Session:
                 "potions": getattr(farm, "potions_used", 0),
                 "max_plays": settings.max_plays if settings else 0,
                 "max_potions": getattr(settings, "max_potions", 0),
+                "options": {name: getattr(settings, name) for name in game.options} if game else {},
                 "rule": self.rule,
                 "stage": game.rules[self.rule][0] if game and self.rule in game.rules else "",
                 "skill": getattr(farm, "next_skill", 0),
@@ -184,7 +185,7 @@ class Session:
             farm.runner.on_step = on_step
             with self._lock:
                 self._farm = farm
-                game.set_limits(farm, self._settings)       # the limits may have changed while it was starting
+                game.update(farm, self._settings)       # they may have changed while it was starting
                 if self.status == "starting":
                     self.status = "running"
             self._sleep(0)
