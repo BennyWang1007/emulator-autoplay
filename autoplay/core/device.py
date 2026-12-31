@@ -1,5 +1,4 @@
 """Talking to an Android device or emulator through adb."""
-import os
 import subprocess
 import time
 
@@ -11,6 +10,9 @@ from ppadb.device import Device as AdbDevice
 
 from autoplay.core.logger import Logger
 
+# Without this, every adb command opens a black window for a moment when the program has no console itself
+NO_WINDOW: int = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
 
 def list_adb_devices() -> list[AdbDevice]:
     """Connected devices, starting the adb server first if it is not running."""
@@ -18,7 +20,7 @@ def list_adb_devices() -> list[AdbDevice]:
         return AdbClient(host='127.0.0.1', port=5037).devices()
     except RuntimeError:
         Logger("autoplay").warning('ADB server not running, retrying...')
-        os.system('adb devices')
+        subprocess.run('adb devices', shell=True, creationflags=NO_WINDOW)
         time.sleep(2)
         return AdbClient(host='127.0.0.1', port=5037).devices()
 
@@ -67,7 +69,8 @@ class DeviceShell:
                     capture_output=True,
                     text=True,
                     encoding='utf-8',
-                    check=True
+                    check=True,
+                    creationflags=NO_WINDOW,
                 )
                 if result.stderr is not None and result.stderr.strip():
                     self.logger.warning(f"Command {command} executed with warnings: {result.stderr.strip()}")
@@ -92,7 +95,7 @@ class DeviceShell:
     def screencap(self) -> MatLike:
         process = subprocess.run(
             ["adb", "-s", self.serial, "exec-out", "screencap", "-p"],
-            stdout=subprocess.PIPE
+            stdout=subprocess.PIPE, creationflags=NO_WINDOW
         )
         image = cv2.imdecode(np.frombuffer(process.stdout, np.uint8), cv2.IMREAD_COLOR) if process.stdout else None
         if image is None:

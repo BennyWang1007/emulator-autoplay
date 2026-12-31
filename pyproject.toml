@@ -15,7 +15,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["mypy", "pytest", "flask"]
-gui = ["flask"]
+gui = ["flask", "pywebview"]
+exe = ["pyinstaller"]
 
 [build-system]
 requires = ["setuptools"]
@@ -32,7 +33,7 @@ exclude = ["^archive/"]
 
 [[tool.mypy.overrides]]
 # These packages ship no type information
-module = ["keyboard", "ppadb.*", "pyautogui", "win32con", "win32gui"]
+module = ["keyboard", "ppadb.*", "pyautogui", "webview", "win32con", "win32gui"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

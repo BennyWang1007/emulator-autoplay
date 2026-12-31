@@ -4,13 +4,13 @@
 
 ```powershell
 python -m pip install -e ".[dev]"                  # 安裝套件；用 uv 的話是 uv sync --extra dev
+python main.py                                     # 從這裡開始：開視窗操作神魔的設定檔；先安裝：pip install -e ".[gui]"，加 gui --browser 則用瀏覽器
 python -m autoplay.games.tos.sync_assets           # 從模擬器更新神魔卡圖，只處理新檔
 python -m autoplay.games.tos.card_names            # 從遊戲資源更新角色名稱與 id 的對應表 card_names.json
 python -m autoplay tos                             # 列出神魔的設定檔
 python -m autoplay tos 刷關_terry --max-plays 50   # F8 暫停／繼續，F9 結束
 python -m autoplay tos 討伐戰_天空龍_20261227 --max-plays 64 --max-potions 8
 python -m autoplay tos --team                      # 顯示戰鬥中隊伍的角色 id、名稱、技能能不能用
-python -m autoplay gui                             # 用瀏覽器操作神魔的設定檔；先安裝 Flask：pip install -e ".[gui]"
 python -m autoplay cats battle                      # 貓戰自動出貓，F7 開關出貓；F10 開關喵力達A（預設開，加 --no-use-catamin 就不用）
 python -m autoplay cats expedition                  # 加碼多多探險隊
 python -m autoplay cats team                        # 顯示目前隊伍的角色、等階、價格
@@ -20,6 +20,13 @@ python -m pytest                                   # 離線測試，不需要模
 ```
 
 - `autoplay/core/`：所有遊戲共用的截圖、辨識、點擊與主迴圈
+- `autoplay.exe`：不用裝 Python 套件的視窗版，要放在專案根目錄（會讀這裡的卡圖與設定檔），也需要 `adb`。程式碼有改就要重建，只改 `profiles/` 不用：
+
+  ```powershell
+  python -m pip install -e ".[gui,exe]"
+  python -m PyInstaller autoplay.spec --distpath . --workpath output/exe/build
+  ```
+
 - `autoplay/gui/`：神魔的操作頁面，只有這台電腦連得到；「存下畫面」會存到 `screenshots/captures/`，每次執行的場次與時長自動存到 `output/runs/`
 - `autoplay/games/<遊戲>/`：各遊戲的規則、圖片（`assets/templates.toml`）與設定檔（`profiles/`）
 - 設定檔命名：`<關卡類型>_<隊伍>.toml`，同關卡同隊伍有多個版本時才加日期

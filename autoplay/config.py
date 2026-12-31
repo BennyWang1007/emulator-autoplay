@@ -2,11 +2,14 @@
 
 Relative paths start from the project folder.
 """
+import sys
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+# The exe unpacks itself somewhere else, but it belongs in the project folder, next to the card images
+FROZEN = bool(getattr(sys, "frozen", False))
+PROJECT_ROOT = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parent.parent
 LOCAL_CONFIG = PROJECT_ROOT / "config.local.toml"
 
 

@@ -1,4 +1,5 @@
 """The page that runs Tower of Saviors profiles, without an emulator."""
+import runpy
 import time
 from pathlib import Path
 
@@ -6,7 +7,7 @@ import pytest
 
 pytest.importorskip("flask")
 
-from autoplay.config import Config
+from autoplay.config import PROJECT_ROOT, Config
 from autoplay.core.logger import Logger
 from autoplay.games.tos.farm import Farm
 from autoplay.games.tos.profile import available_profiles, load_profile
@@ -142,6 +143,22 @@ def test_tells_what_the_team_lacks(client, session, tool, load_image):
     state = session.state()
     assert (state["stop_reason"], state["missing"], state["plays"]) == ("wrong team", ["leader 帝釋天"], 0)
     assert tool.clicks == []
+
+
+def test_main_opens_the_page_unless_told_otherwise(monkeypatch):
+    calls = []
+    monkeypatch.setattr("autoplay.__main__.main", calls.append)
+    for arguments in ([], ["tos", "--team"]):
+        monkeypatch.setattr("sys.argv", ["main.py", *arguments])
+        runpy.run_path(str(PROJECT_ROOT / "main.py"), run_name="__main__")
+    assert calls == [["gui"], ["tos", "--team"]]
+
+
+def test_the_exe_carries_no_screenshots():
+    """assets/screenshots holds private information and is not in git, so its whole parent must not be packed."""
+    spec = (PROJECT_ROOT / "autoplay.spec").read_text(encoding="utf-8")
+    assert '{tos}/assets/*.png' in spec
+    assert '{tos}/assets"' not in spec.replace(', f"{tos}/assets")', "")
 
 
 def test_shows_why_it_ended(client, session, monkeypatch):

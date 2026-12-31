@@ -6,6 +6,8 @@ from typing import Literal
 
 from ppadb.device import Device as AdbDevice
 
+from autoplay.core.device import NO_WINDOW
+
 ANDROID_DEVICE_TYPE = Literal["LdPlayer", "BlueStack", "Nox", "Else"]
 
 
@@ -33,7 +35,8 @@ class AdbEventController:
         self.device = device
         self.set_android_device(android_device)
         self.adb_shell = subprocess.Popen(
-            ['adb', 'shell'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+            ['adb', 'shell'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            creationflags=NO_WINDOW,
         )
         self.get_device_resolution()
 
@@ -61,7 +64,7 @@ class AdbEventController:
         print(f"Device resolution: {self.screen_width}x{self.screen_height}")
 
     def call(self, command):
-        os.system(f'adb -s {self.device.serial} shell "{command}"')
+        subprocess.run(f'adb -s {self.device.serial} shell "{command}"', shell=True, creationflags=NO_WINDOW)
 
     def add_command(self, command):
         if self.first_command:
