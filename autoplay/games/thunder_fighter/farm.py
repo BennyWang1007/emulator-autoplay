@@ -26,7 +26,8 @@ PAUSE_BARS = ((46, 36, 5, 23), (70, 36, 5, 23))
 PAUSE_COLOR = (255, 192, 1)     # BGR
 PAUSE_TOLERANCE = 40
 LOW_POWER_CONFIRM = (625, 843)
-# The window to refill stamina. A button is yellow, or gray once it is used up for today
+# The window to refill stamina. The ad button is blue and the one for diamonds yellow;
+# each is gray once it is used up for today
 AD_BUTTON = (648, 966)
 DIAMOND_BUTTON = (253, 966)
 REFILL_CLOSE = (818, 376)
@@ -46,7 +47,9 @@ ZERO_SCORE = 0.95           # of the number of attempts that are left today
 
 PLANE_DRAGS = 3             # per battle: the first may come before the plane can be moved
 
-MAP_TRIES = 40              # screenshots of the map in a row before giving up on finding the stage
+MAP_TRIES = 40              # screenshots of the map without getting closer to the stage before giving up
+MAP_FAR = 1500              # so far away that the map need not stand still before the next swipe
+MAP_PROGRESS = 100
 START_TRIES = 5             # how often to press the start button before giving up, for example without stamina
 STUCK_SECONDS = 40          # how long nothing known may be on the screen
 AD_SECONDS = 120            # ... after an ad was started
@@ -84,6 +87,7 @@ class Farm:
         self.title_top = 0                  # in the window that is open
         self.last_scroll: int | None = None     # of the map, on the screenshot before
         self.map_tries = 0
+        self.map_distance: float | None = None      # the shortest one to the stage since the last battle
         self.close_stage_tries = 0
         self.plays = 0
         self.failed = False
@@ -110,8 +114,9 @@ class Farm:
         return [
             Rule("leave results", self.templates["continue"], self._leave_results, wait=1.5),
             Rule("battle", self._in_battle, self._battle, wait=1),
-            Rule("accept low power", self.templates["low_power"],
-                 lambda: self.tool.click_unscaled(*LOW_POWER_CONFIRM), wait=4),
+            *(Rule("accept low power", self.templates[name],
+                   lambda: self.tool.click_unscaled(*LOW_POWER_CONFIRM), wait=4)
+              for name in ("low_power", "low_power_preset")),
             Rule("refill stamina", self.templates["refill"], self._refill, wait=3),
             Rule("no attempts left", self._no_attempts_left, lambda: self.runner.stop("no attempts left")),
             Rule("start battle", self._stage_opened, self._start_battle, wait=4),
@@ -185,14 +190,21 @@ class Farm:
         self.last_scroll = scroll
         if scroll is None:
             self._swipe_map(-SWIPE_LIMITS[1])       # above the last stage, where all is locked: go down
+            return
+        x, height = self.positions[self.stage]
+        y = scroll - height
+        distance = (STAGE_TOP + STAGE_BOTTOM_LEFT) // 2 - y
+        if self.map_distance is None or abs(distance) < self.map_distance - MAP_PROGRESS:
+            self.map_distance = abs(distance)
+            self.map_tries = 0
+        if abs(distance) > MAP_FAR:
+            self._swipe_map(distance / SWIPE_GAIN)
         elif last is not None and abs(scroll - last) <= 4:
-            x, height = self.positions[self.stage]
-            y = scroll - height
             if STAGE_TOP <= y <= (STAGE_BOTTOM if x > LEFT_SIDE else STAGE_BOTTOM_LEFT):
                 self.last_scroll = None
                 self.tool.click_unscaled(x, y - STARS_BELOW)
             else:
-                self._swipe_map(((STAGE_TOP + STAGE_BOTTOM_LEFT) // 2 - y) / SWIPE_GAIN)
+                self._swipe_map(distance / SWIPE_GAIN)
 
     def _swipe_map(self, distance: float) -> None:
         """Move the map down by about this much, or up when it is negative."""
@@ -215,11 +227,11 @@ class Farm:
         if self.start_tries and self.refilled:
             self._give_up("The refill did not work")
         elif self.start_tries:
-            if self.use_ads and self._is_yellow(AD_BUTTON):
+            if self.use_ads and self._is_colored(AD_BUTTON):
                 self.logger.info("Refill: ad")
                 self.watching_ad = True
                 self._press_refill(AD_BUTTON)
-            elif self.use_diamonds and self._is_yellow(DIAMOND_BUTTON) and self._price_is_known():
+            elif self.use_diamonds and self._is_colored(DIAMOND_BUTTON) and self._price_is_known():
                 self.logger.info("Refill: 50 diamonds")
                 self._press_refill(DIAMOND_BUTTON)
             else:
@@ -235,10 +247,10 @@ class Farm:
         self.start_tries = self.close_tries = 0
         self.tool.click_unscaled(*button)
 
-    def _is_yellow(self, button: tuple[int, int]) -> bool:
+    def _is_colored(self, button: tuple[int, int]) -> bool:
         x, y = button[0] - BUTTON_EDGE, button[1]
         blue, _, red = self.tool.original_screen[y - 15:y + 15, x - 10:x + 10].reshape(-1, 3).mean(axis=0)
-        return bool(red - blue > 80)
+        return bool(abs(red - blue) > 80)
 
     def _price_is_known(self) -> bool:
         return self.tool.find_template_from_screen(self.templates["diamond_price"]) and self.tool.found_score > PRICE_SCORE
@@ -249,7 +261,7 @@ class Farm:
             self.start_tries = self.close_tries = 0
             self.refilled = self.watching_ad = False
             self.drags = self.map_tries = self.close_stage_tries = 0
-            self.last_scroll = None
+            self.last_scroll = self.map_distance = None
         if self.drags < PLANE_DRAGS:
             self.drags += 1
             self.tool.swipe(*PLANE_START, *PLANE_BOTTOM, duration=0.4)

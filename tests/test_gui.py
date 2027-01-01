@@ -205,7 +205,7 @@ def test_describes_every_profile(client, name):
     ({"game": "chess"}, 404), ({"game": []}, 404), ({"game": "thunder"}, 404), ({"profile": "../secret"}, 404), ({"profile": None}, 404), ({"device": ""}, 400),
     ({"options": {"use_ads": True}}, 400), ({"options": []}, 400),
     ({"game": "thunder", "profile": "闖關模式", "options": {"use_diamonds": 1}}, 400),
-    *(({"game": "thunder", "profile": "闖關模式", "level": level}, 400) for level in (0, 57, "47", 4.5, True)),
+    *(({"game": "thunder", "profile": "闖關模式", "level": level}, 400) for level in (0, 73, "47", 4.5, True)),
     ({"max_plays": 0}, 400), ({"max_plays": "5"}, 400), ({"max_potions": -1}, 400),
 ])
 def test_refuses_wrong_settings(client, session, changes, status):
@@ -224,9 +224,9 @@ def test_lists_the_games(client, monkeypatch):
     tos, thunder = client.get("/api/setup").json["games"]
     assert (tos["label"], tos["has_potions"], tos["min_plays"]) == ("神魔之塔", True, 1)
     assert (thunder["label"], thunder["has_potions"], thunder["min_plays"]) == ("雷霆戰機", False, 0)
-    assert (tos["levels"], thunder["levels"], thunder["choices"]) == (None, [1, 56], ["闖關模式"])
+    assert (tos["levels"], thunder["levels"], thunder["choices"]) == (None, [1, 72], ["闖關模式"])
     assert client.get("/api/games/thunder/闖關模式").json == {
-        "name": "闖關模式", "level": 55, "max_plays": 0, "use_ads": False, "use_diamonds": False}
+        "name": "闖關模式", "level": 71, "max_plays": 0, "use_ads": False, "use_diamonds": False}
 
 
 def test_runs_thunder_fighter_and_then_tos(client, session, tool, load_image):

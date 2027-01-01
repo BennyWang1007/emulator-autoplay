@@ -84,7 +84,7 @@ def show_stars() -> None:
     positions = load_positions()
     scroll = find_scroll(found, positions)
     if scroll is None:
-        raise SystemExit("At least two known stages must be on the screen too")
+        raise SystemExit("At least half of the stages on the screen, and two, must be known already")
     for x, y in sorted(found, key=lambda star: -star[1]):
         stage = next((stage for stage, (known_x, height) in positions.items()
                       if abs(x - known_x) <= TOLERANCE and abs(scroll - height - y) <= TOLERANCE), "new")

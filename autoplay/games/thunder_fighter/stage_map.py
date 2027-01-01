@@ -61,7 +61,9 @@ def find_scroll(found: list[tuple[int, int]], positions: dict[int, tuple[int, in
         return None
     best = max(votes, key=votes.__getitem__)
     rival = max((n for scroll, n in votes.items() if abs(scroll - best) > 2 * TOLERANCE), default=0)
-    return best if votes[best] >= MIN_STARS and votes[best] > rival else None
+    # Among stages that are not known yet, two may match by chance
+    enough = votes[best] >= max(MIN_STARS, len(found) / 2)
+    return best if enough and votes[best] > rival else None
 
 
 class Titles:

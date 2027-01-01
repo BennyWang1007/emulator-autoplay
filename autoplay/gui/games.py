@@ -77,7 +77,7 @@ class TowerOfSaviors(Game):
         farm.profile = settings
 
 
-DEFAULT_LEVEL = 55      # the last one that can be played without a limit; even ones only a few times a day
+DEFAULT_LEVEL = 71      # the last one that can be played without a limit; even ones only a few times a day
 
 
 @dataclass(frozen=True)

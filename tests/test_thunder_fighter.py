@@ -8,7 +8,7 @@ from autoplay.games.thunder_fighter import farm as farm_module
 from autoplay.games.thunder_fighter.farm import (
     AD_BUTTON, DIAMOND_BUTTON, LOW_POWER_CONFIRM, PLANE_BOTTOM, PLANE_DRAGS, REFILL_CLOSE, START_TRIES, STUCK_SECONDS, Farm, available_stages,
 )
-from autoplay.games.thunder_fighter.stage_map import TITLE_PAD, TITLE_X, Titles
+from autoplay.games.thunder_fighter.stage_map import TITLE_PAD, TITLE_X, Titles, find_scroll, load_positions
 
 
 class FakeTool(Vision):
@@ -37,7 +37,7 @@ class FakeTool(Vision):
 @pytest.fixture
 def screens(load_image):
     return {name: load_image(f"thunder_fighter/{name}.png") for name in
-            ("map", "stage_39", "map_47", "stage_47", "low_power", "battle", "battle_dark", "results", "results_double", "refill", "boss_56", "elite_38")}
+            ("map", "stage_39", "map_47", "stage_47", "low_power", "low_power_preset", "battle", "battle_dark", "results", "results_double", "refill", "refill_ad", "boss_56", "elite_38")}
 
 
 def make_farm(screens, max_plays=25, seconds=1, stage=39, **options):
@@ -98,6 +98,13 @@ def test_plays_stage_47_until_the_stamina_is_used_up(screens, monkeypatch, tmp_p
     assert len(farm.tool.clicks) == 4 * 2 + 2       # nothing on the offer
 
 
+@pytest.mark.parametrize("name", ["low_power", "low_power_preset"])
+def test_fights_with_low_power(screens, name):
+    farm = make_farm([screens[name]])
+    farm.run()
+    assert farm.tool.clicks == [LOW_POWER_CONFIRM]
+
+
 def test_reads_the_stage_of_a_window(screens):
     farm = make_farm([screens["map"]])
     for name, stage in (("stage_39", 39), ("stage_47", 47), ("boss_56", 56), ("map", None), ("results", None)):
@@ -107,7 +114,7 @@ def test_reads_the_stage_of_a_window(screens):
 
 def test_titles_of_all_stages_differ():
     titles = Titles()
-    assert sorted(titles.images) == available_stages() == list(range(1, 57))
+    assert sorted(titles.images) == available_stages() == list(range(1, 73))
     for stage, image in titles.images.items():
         screen = cv2.cvtColor(cv2.copyMakeBorder(image, TITLE_PAD, 100, TITLE_X, 100, cv2.BORDER_REPLICATE), cv2.COLOR_GRAY2BGR)
         scores = titles.scores(screen, TITLE_PAD)
@@ -140,7 +147,31 @@ def test_knows_where_every_stage_is(screens):
         swipes = []
         farm.tool.swipe = lambda x1, y1, x2, y2, duration=None: swipes.append(y2 - y1)
         farm.run()
-        assert farm.tool.clicks == [] and len(swipes) == 1 and swipes[0] * direction > 0
+        assert farm.tool.clicks == [] and len(swipes) == 2      # far away, so without waiting
+        assert all(swipe * direction > 0 for swipe in swipes)
+
+
+def test_a_long_way_on_the_map_is_no_reason_to_give_up(screens, monkeypatch, tmp_path):
+    monkeypatch.setattr(farm_module, "config", Config(screenshot_dir=tmp_path))
+    farm = make_farm([screens["map"]], stage=64)
+    height = farm.positions[64][1]
+    scrolls = iter([*range(height - 9000, height - 1000, 110), *[height - 1000] * 100])
+    monkeypatch.setattr(farm_module, "find_scroll", lambda stars, positions: next(scrolls))
+    farm.tool.set_screen(screens["map"])
+    for _ in range(9000 // 110 - 10):
+        farm._open_stage()
+    assert not farm.failed      # after more than MAP_TRIES screenshots
+    for _ in range(farm_module.MAP_TRIES + 11):
+        farm._open_stage()
+    assert farm.failed          # it does not move any more
+
+
+def test_stages_that_are_not_known_yet_are_not_taken_for_others():
+    """The stars of 66 to 72, when only 64 stages were known: two of them match others by chance."""
+    stars = [(191, 1437), (150, 1099), (316, 1005), (674, 861), (317, 836), (468, 746), (752, 611)]
+    positions = load_positions()
+    assert find_scroll(stars, {stage: place for stage, place in positions.items() if stage <= 64}) is None
+    assert find_scroll(stars, positions) == pytest.approx(11607, abs=3)
 
 
 def test_waits_until_the_map_stands_still(screens):
@@ -171,8 +202,8 @@ def test_sees_a_battle_whatever_is_behind_the_pause_button(screens):
 
 
 def test_unknown_stage(screens):
-    with pytest.raises(ValueError, match="1 to 56"):
-        Farm(FakeTool([screens["map"]]), 57, 1)
+    with pytest.raises(ValueError, match="1 to 72"):
+        Farm(FakeTool([screens["map"]]), 73, 1)
 
 
 def test_a_pause_does_not_count_as_stuck(screens):
@@ -184,14 +215,6 @@ def test_a_pause_does_not_count_as_stuck(screens):
     assert farm.last_known_at == farm.battle_started_at == 400
 
 
-@pytest.fixture
-def refill_with_ad(screens):
-    """The fixture has no ad left: put the yellow button in place of the gray one."""
-    screen = screens["refill"].copy()
-    screen[925:1010, 515:782] = screen[925:1010, 120:387]
-    return screen
-
-
 def run_refill(s, windows, stage_after=True, **options):
     after = [s["stage_47"], s["battle"], s["battle"]] if stage_after else []
     farm = make_farm([s["stage_47"], *windows, *after], max_plays=0, stage=47, **options)
@@ -199,8 +222,8 @@ def run_refill(s, windows, stage_after=True, **options):
     return farm, farm.tool.clicks[1:]
 
 
-def test_refills_with_an_ad_before_diamonds(screens, refill_with_ad):
-    windows = [refill_with_ad, refill_with_ad]
+def test_refills_with_an_ad_before_diamonds(screens):
+    windows = [screens["refill_ad"]] * 2
     farm, clicks = run_refill(screens, windows, use_ads=True, use_diamonds=True)
     assert clicks[:2] == [AD_BUTTON, REFILL_CLOSE]      # once only, though the window still offers more
     assert len(clicks) == 3 and not farm.refilled       # started; the next time it may refill again
