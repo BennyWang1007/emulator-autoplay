@@ -105,6 +105,24 @@ def test_fights_with_low_power(screens, name):
     assert farm.tool.clicks == [LOW_POWER_CONFIRM]
 
 
+def test_looks_again_soon_after_a_press_without_pressing_twice(screens):
+    """The windows are still on the next screenshots while they close."""
+    s = screens
+    farm = make_farm([s["stage_47"]] * 3 + [s["low_power"]] * 3 + [s["stage_47"]] * 3 + [s["battle"]], stage=47)
+    now = 0.0
+    waits = []
+
+    def sleep(seconds):
+        nonlocal now
+        now += seconds
+        waits.append(seconds)
+
+    farm.clock, farm.sleep = lambda: now, sleep
+    farm.run()
+    assert farm.tool.clicks == [pytest.approx((450, 1016), abs=3), LOW_POWER_CONFIRM]
+    assert max(waits[:9]) <= 0.5
+
+
 def test_reads_the_stage_of_a_window(screens):
     farm = make_farm([screens["map"]])
     for name, stage in (("stage_39", 39), ("stage_47", 47), ("boss_56", 56), ("map", None), ("results", None)):

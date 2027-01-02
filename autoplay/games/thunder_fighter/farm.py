@@ -45,11 +45,14 @@ SWIPE_LIMITS = (60, 330)
 CLOSE_X, CLOSE_BELOW_TITLE = 798, 14
 ZERO_SCORE = 0.95           # of the number of attempts that are left today
 
-PLANE_DRAGS = 3             # per battle: the first may come before the plane can be moved
+PLANE_DRAGS = 5             # per battle: the first ones may come before the plane can be moved
 
 MAP_TRIES = 40              # screenshots of the map without getting closer to the stage before giving up
 MAP_FAR = 1500              # so far away that the map need not stand still before the next swipe
 MAP_PROGRESS = 100
+PRESS_WAIT = 0.3            # after a button that opens something: look again soon, as it takes 1 to 10 seconds
+START_AGAIN = 4             # seconds before the start button is pressed again, as its window may still be closing
+CONFIRM_AGAIN = 2           # ... and the one that accepts low power
 START_TRIES = 5             # how often to press the start button before giving up, for example without stamina
 STUCK_SECONDS = 40          # how long nothing known may be on the screen
 AD_SECONDS = 120            # ... after an ad was started
@@ -97,6 +100,8 @@ class Farm:
         self.watching_ad = False
         self.close_tries = 0
         self.start_tries = 0
+        self.started_at: float | None = None        # when start was pressed or low power accepted
+        self.confirmed_at: float | None = None      # when low power was accepted
         self.drags = 0
         self.battle_started_at: float | None = None
         self.last_known_at = clock()
@@ -114,12 +119,11 @@ class Farm:
         return [
             Rule("leave results", self.templates["continue"], self._leave_results, wait=1.5),
             Rule("battle", self._in_battle, self._battle, wait=1),
-            *(Rule("accept low power", self.templates[name],
-                   lambda: self.tool.click_unscaled(*LOW_POWER_CONFIRM), wait=4)
+            *(Rule("accept low power", self.templates[name], self._accept_low_power, wait=PRESS_WAIT)
               for name in ("low_power", "low_power_preset")),
             Rule("refill stamina", self.templates["refill"], self._refill, wait=3),
             Rule("no attempts left", self._no_attempts_left, lambda: self.runner.stop("no attempts left")),
-            Rule("start battle", self._stage_opened, self._start_battle, wait=4),
+            Rule("start battle", self._stage_opened, self._start_battle, wait=PRESS_WAIT),
             Rule("close other stage", self._other_stage_opened, self._close_stage, wait=1),
             Rule("open stage", self.templates["map"], self._open_stage, wait=0.7),
         ]
@@ -215,15 +219,27 @@ class Farm:
         self.tool.swipe(SWIPE_X, SWIPE_Y - half, SWIPE_X, SWIPE_Y + half, duration=0.7)
 
     def _start_battle(self) -> None:
+        now = self.clock()
+        if self.started_at is not None and now - self.started_at < START_AGAIN:
+            return
         if self.start_tries >= START_TRIES:
             self._give_up("The battle does not start")
             return
         self.start_tries += 1
+        self.started_at = now
         self.tool.click_found()
+
+    def _accept_low_power(self) -> None:
+        now = self.clock()
+        if self.confirmed_at is not None and now - self.confirmed_at < CONFIRM_AGAIN:
+            return
+        self.started_at = self.confirmed_at = now
+        self.tool.click_unscaled(*LOW_POWER_CONFIRM)
 
     def _refill(self) -> None:
         """Refill once when the start button asked for it, close the window, and try to start again."""
         self.watching_ad = False
+        self.started_at = None      # the start button was answered, so it may be pressed again
         if self.start_tries and self.refilled:
             self._give_up("The refill did not work")
         elif self.start_tries:
